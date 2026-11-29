@@ -8,7 +8,7 @@ public partial class VCEPlugin
 {
     private static VCEKeySetting switchkeysetting;
     private static VCEKeySetting firemodekeysetting;
-    private static IntSetting caculatorstep;
+    private static IntSetting caculatorstep = null!;
     public static KeyOrMouse SRW_SwitchKey => switchkeysetting.KeyValue;
     public static KeyOrMouse SRW_FireModeSwitchKey => firemodekeysetting.KeyValue;
     public static int SRW_CaculatorStepPerSecond => caculatorstep.Value;
@@ -38,5 +38,6 @@ public partial class VCEPlugin
 
         switchkeysetting = SettingsService.RetrieveSetting<VCEKeySetting>($"SRW_SwitchKey".ToIdentifier());
         firemodekeysetting = SettingsService.RetrieveSetting<VCEKeySetting>($"SRW_FireModeSwitchKey".ToIdentifier());
+        caculatorstep = SettingsService.RetrieveSetting<IntSetting>($"SRW_CaculatorStepPerSecond".ToIdentifier())!;
     }
 }
