@@ -64,7 +64,7 @@ namespace VCE_VirtualizedMagazine
         // example didnt consider have multiple rounds in a single data but should be the same
         //
         // file may be null: save-folder presets are built from an in-memory element and have no content file.
-        public MagazinePrefab(ContentXElement element, MagazinePrefabFile? file) : base(file!, element.GetAttributeIdentifier("identifier", "")) 
+        public MagazinePrefab(ContentXElement element, MagazinePrefabFile? file) : base(file!, element.GetAttributeIdentifier("identifier", ""))
         {
             Element = element;
             DisplayName = element.GetAttributeString("name", Identifier.Value);
@@ -72,7 +72,7 @@ namespace VCE_VirtualizedMagazine
 
             foreach (var subElement in element.Elements())
             {
-                switch(subElement.Name.ToString().ToLowerInvariant())
+                switch (subElement.Name.ToString().ToLowerInvariant())
                 {
                     case "startammogroup":
                         foreach (var sub1 in subElement.Elements())
@@ -119,7 +119,7 @@ namespace VCE_VirtualizedMagazine
             return result.ToArray();
         }
 
-        private void ParseAmmoData(ContentXElement element,List<Identifier> datalist)
+        private void ParseAmmoData(ContentXElement element, List<Identifier> datalist)
         {
             Identifier projectileid = element.GetAttributeIdentifier("ProjectileIdentifier", Identifier.Empty);
             int amount = element.GetAttributeInt("Amount", 1);

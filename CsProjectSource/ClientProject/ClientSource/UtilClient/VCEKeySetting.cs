@@ -17,7 +17,7 @@ namespace VanillaComponentsExpanded
         public LocalizedString? ToolTip { get; set; }
 
         private KeyOrMouse keyvalue;
-        public KeyOrMouse KeyValue 
+        public KeyOrMouse KeyValue
         {
             get => keyvalue;
             private set
@@ -73,7 +73,7 @@ namespace VanillaComponentsExpanded
 
         private static bool TryParseKey(string raw, out KeyOrMouse res)
         {
- 
+
             if (Enum.TryParse<Keys>(raw, true, out var key))
             {
                 res = new KeyOrMouse(key);

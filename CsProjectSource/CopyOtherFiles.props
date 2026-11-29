@@ -7,7 +7,6 @@
       <Files Include="MyLibrary.pdb" />
       -->
     </ItemGroup>
-
-    <Copy SourceFiles="@(Files->'$(TargetDir)%(Identity)')" DestinationFolder="$(ModOutputDir)" />
+    <Copy SourceFiles="@(Files-&gt;'$(TargetDir)%(Identity)')" DestinationFolder="$(ModOutputDir)" />
   </Target>
 </Project>

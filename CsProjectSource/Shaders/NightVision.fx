@@ -1,41 +1,61 @@
 // SpriteBatch supplies the vertex shader and projection for the current viewport.
 #if OPENGL
-    #define PIXEL_PROFILE ps_3_0
-    #define COLOR_TARGET COLOR0
+#define PIXEL_PROFILE ps_3_0
+#define COLOR_TARGET COLOR0
 #else
-    #define PIXEL_PROFILE ps_4_0
-    #define COLOR_TARGET SV_Target
+#define PIXEL_PROFILE ps_4_0
+#define COLOR_TARGET SV_Target
 #endif
 
 #if OPENGL
-    sampler Scene : register(s0);
-    texture ThermalMask;
-    texture ExposureTexture;
-    #define SAMPLE_SCENE(uv) tex2D(Scene, uv)
-    #define SAMPLE_MASK(uv) tex2D(Mask, uv)
-    #define SAMPLE_EXPOSURE(uv) tex2D(Exposure, uv)
+sampler Scene : register(s0);
+texture ThermalMask;
+texture ExposureTexture;
+#define SAMPLE_SCENE(uv) tex2D(Scene, uv)
+#define SAMPLE_MASK(uv) tex2D(Mask, uv)
+#define SAMPLE_EXPOSURE(uv) tex2D(Exposure, uv)
 #else
-    Texture2D SceneTexture : register(t0);
-    Texture2D ThermalMask : register(t1);
-    Texture2D ExposureTexture : register(t2);
-    sampler Scene : register(s0) = sampler_state { Texture = <SceneTexture>; };
-    #define SAMPLE_SCENE(uv) SceneTexture.Sample(Scene, uv)
-    #define SAMPLE_MASK(uv) ThermalMask.Sample(Mask, uv)
-    #define SAMPLE_EXPOSURE(uv) ExposureTexture.Sample(Exposure, uv)
+Texture2D SceneTexture : register(t0);
+Texture2D ThermalMask : register(t1);
+Texture2D ExposureTexture : register(t2);
+sampler Scene : register(s0) = sampler_state
+{
+    Texture = <SceneTexture>;
+};
+#define SAMPLE_SCENE(uv) SceneTexture.Sample(Scene, uv)
+#define SAMPLE_MASK(uv) ThermalMask.Sample(Mask, uv)
+#define SAMPLE_EXPOSURE(uv) ExposureTexture.Sample(Exposure, uv)
 #endif
-sampler Mask : register(s1) = sampler_state { Texture = <ThermalMask>; MinFilter = Linear; MagFilter = Linear; AddressU = Clamp; AddressV = Clamp; };
-sampler Exposure : register(s2) = sampler_state { Texture = <ExposureTexture>; MinFilter = Point; MagFilter = Point; AddressU = Clamp; AddressV = Clamp; };
+sampler Mask : register(s1) = sampler_state
+{
+    Texture = <ThermalMask>;
+    MinFilter = Linear;
+    MagFilter = Linear;
+    AddressU = Clamp;
+    AddressV = Clamp;
+};
+sampler Exposure : register(s2) = sampler_state
+{
+    Texture = <ExposureTexture>;
+    MinFilter = Point;
+    MagFilter = Point;
+    AddressU = Clamp;
+    AddressV = Clamp;
+};
 float2 Pixel, MeterUv, MeterRadiusUv;
 float Noise, GrainSize, Scanline, ScanlineWidth, Vignette, Lens, Blend, Thermal;
-float ExposureDeltaTime, ThermalLineThickness, ThermalFill;
+float ExposureDeltaTime, FixedGain, UsePhosphorColor, ThermalLineThickness, ThermalFill;
 float3 ThermalUvX, ThermalUvY;
 float3 PhosphorColor, LineColor, GrainSeed;
 static const float MinExposure = 2.584962501; // log2(6)
-static const float MaxExposure = 4; // log2(16)
+static const float MaxExposure = 4;           // log2(16)
 static const float InnerHaloStrength = 0.38;
 static const float OuterHaloStrength = 0.13;
 
-float luminance(float3 color) { return dot(color, float3(0.299, 0.587, 0.114)); }
+float luminance(float3 color)
+{
+    return dot(color, float3(0.299, 0.587, 0.114));
+}
 float2 lensUv(float2 center, float radiusSquared)
 {
     return saturate(0.5 + center * (0.5 + 0.04 * Lens * radiusSquared));
@@ -64,7 +84,8 @@ float4 MeterPixel(float4 position : SV_Position, float4 color : COLOR0, float2 u
     {
         [unroll] for (int x = -2; x <= 2; x++)
         {
-            if (x * x + y * y > 6) continue;
+            if (x * x + y * y > 6)
+                continue;
             float2 tap = MeterUv + 0.4 * float2(x, y) * MeterRadiusUv;
             float visible = all(abs(tap - 0.5) <= 0.5) ? 1.0 : 0.0;
             float2 center = tap * 2 - 1;
@@ -75,7 +96,8 @@ float4 MeterPixel(float4 position : SV_Position, float4 color : COLOR0, float2 u
     float measured = sum / max(1, count);
     float targetLuminance = lerp(0.14, 0.24, smoothstep(0.08, 0.55, measured));
     float desired = clamp(log2(targetLuminance / max(measured, 1.0 / 1024)), MinExposure, MaxExposure);
-    if (ExposureDeltaTime < 0) return encodeExposure(desired);
+    if (ExposureDeltaTime < 0)
+        return encodeExposure(desired);
 
     float previous = readExposure();
     float speed = desired < previous ? 8.0 : 2.4;
@@ -98,26 +120,22 @@ float grainHash(float2 cell, float3 phase)
     return frac((seed.x + seed.y) * seed.z);
 }
 
-// Keep SpriteBatch's full output signature so DirectX reads UVs from register 2.
-float4 NightPixel(float4 position : SV_Position, float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR_TARGET
+float phosphorIntensity(float sceneLuminance, float gain, float lowLight, float radiusSquared, float2 uv)
 {
-    float2 center = uv * 2 - 1;
-    float r2 = dot(center, center);
-    float2 sampleUV = lensUv(center, r2);
-    float ev = readExposure();
-    float exposureGain = exp2(ev);
-    float lowLight = smoothstep(MinExposure, 4, ev);
-    float sceneLuminance = luminance(SAMPLE_SCENE(sampleUV).rgb);
-    float signal = sceneLuminance * exposureGain + 0.01 * lowLight;
-    float value = pow(saturate(signal / (1 + signal)), lerp(1, 0.9, lowLight));
+    float value = sceneLuminance * gain;
+    if (FixedGain < 0)
+    {
+        float signal = value + 0.01 * lowLight;
+        value = pow(saturate(signal / (1 + signal)), lerp(1, 0.9, lowLight));
+    }
     float2 pixelCenter = uv / Pixel;
     if (Noise > 0)
     {
         float2 grainGrid = pixelCenter / GrainSize;
         float2 rotatedGrid = float2(dot(grainGrid, float2(0.8, 0.6)), dot(grainGrid, float2(-0.6, 0.8)));
         // Two rotated, independently seeded grids give a zero-centered signal with fewer visible blocks.
-        float grain = grainHash(floor(grainGrid), GrainSeed)
-            - grainHash(floor(rotatedGrid + 0.5), frac(GrainSeed.yzx + float3(0.31, 0.57, 0.73)));
+        float grain = grainHash(floor(grainGrid), GrainSeed) -
+                      grainHash(floor(rotatedGrid + 0.5), frac(GrainSeed.yzx + float3(0.31, 0.57, 0.73)));
         value += grain * Noise;
     }
     if (Scanline > 0)
@@ -125,12 +143,40 @@ float4 NightPixel(float4 position : SV_Position, float4 color : COLOR0, float2 u
         // Integrate the dark stripe over one output pixel so fractional widths do not alias.
         float2 pixelEdges = pixelCenter.y + float2(-0.5, 0.5);
         float2 periods = floor(pixelEdges / (2 * ScanlineWidth));
-        float2 darkCoverage = periods * ScanlineWidth
-            + clamp(pixelEdges - (2 * periods + 1) * ScanlineWidth, 0, ScanlineWidth);
+        float2 darkCoverage =
+            periods * ScanlineWidth + clamp(pixelEdges - (2 * periods + 1) * ScanlineWidth, 0, ScanlineWidth);
         value *= 1 - saturate(Scanline) * saturate(darkCoverage.y - darkCoverage.x);
     }
-    value *= saturate(1 - Vignette * r2);
-    float3 result = saturate(value) * PhosphorColor;
+    return saturate(value * saturate(1 - Vignette * radiusSquared));
+}
+
+// Keep SpriteBatch's full output signature so DirectX reads UVs from register 2.
+float4 NightPixel(float4 position : SV_Position, float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR_TARGET
+{
+    float2 center = uv * 2 - 1;
+    float r2 = dot(center, center);
+    float2 sampleUV = lensUv(center, r2);
+    float3 sceneColor = SAMPLE_SCENE(sampleUV).rgb;
+    float gain = FixedGain;
+    float lowLight = 0;
+    [branch] if (gain < 0)
+    {
+        float ev = readExposure();
+        gain = exp2(ev);
+        lowLight = smoothstep(MinExposure, MaxExposure, ev);
+    }
+
+    float3 result;
+    [branch] if (UsePhosphorColor > 0)
+    {
+        result = phosphorIntensity(luminance(sceneColor), gain, lowLight, r2, uv) * PhosphorColor;
+    }
+    else
+    {
+        // Limit the common multiplier before clipping any channel, preserving the scene hue.
+        float peak = max(max(sceneColor.r, sceneColor.g), sceneColor.b);
+        result = sceneColor * min(gain, rcp(max(peak, 1e-6)));
+    }
     if (Thermal > 0)
     {
         float3 sceneUv = float3(sampleUV, 1);
@@ -155,9 +201,22 @@ float4 NightPixel(float4 position : SV_Position, float4 color : COLOR0, float2 u
             }
         }
     }
-    if (Blend < 1) result = lerp(SAMPLE_SCENE(uv).rgb, saturate(result), Blend);
+    if (Blend < 1)
+        result = lerp(SAMPLE_SCENE(uv).rgb, saturate(result), Blend);
     return float4(saturate(result), 1);
 }
 
-technique NightVision { pass P0 { PixelShader = compile PIXEL_PROFILE NightPixel(); } }
-technique MeasureExposure { pass P0 { PixelShader = compile PIXEL_PROFILE MeterPixel(); } }
+technique NightVision
+{
+    pass P0
+    {
+        PixelShader = compile PIXEL_PROFILE NightPixel();
+    }
+}
+technique MeasureExposure
+{
+    pass P0
+    {
+        PixelShader = compile PIXEL_PROFILE MeterPixel();
+    }
+}

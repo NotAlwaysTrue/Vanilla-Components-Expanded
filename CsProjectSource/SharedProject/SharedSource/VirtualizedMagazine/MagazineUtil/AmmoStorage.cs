@@ -18,7 +18,7 @@ namespace VCE_VirtualizedMagazine
         {
             AmmoIdentifier = element.GetAttributeIdentifier("ProjectileIdentifier", Identifier.Empty);
 
-            if(AmmoIdentifier.IsEmpty || !ItemPrefab.Prefabs.TryGet(AmmoIdentifier, out _))
+            if (AmmoIdentifier.IsEmpty || !ItemPrefab.Prefabs.TryGet(AmmoIdentifier, out _))
             {
                 DebugConsole.AddWarning($"Warning: Invalid ProjectileIdentifier found for AmmoStorage: {Item.Prefab.Identifier}");
             }

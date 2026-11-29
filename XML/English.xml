@@ -4,7 +4,6 @@
   <entitydescription.vceluacomponent>Using Lua script for embedded programming.</entitydescription.vceluacomponent>
   <entityname.vceammoloader>Universal Ammo Loader</entityname.vceammoloader>
   <entitydescription.vceammoloader>Stores ammunition packages and loads magazines in the selected firing order.</entitydescription.vceammoloader>
-
   <vce.ammoloader.plan>Sequence</vce.ammoloader.plan>
   <vce.ammoloader.loadpreset>Load preset</vce.ammoloader.loadpreset>
   <vce.ammoloader.delete>x</vce.ammoloader.delete>

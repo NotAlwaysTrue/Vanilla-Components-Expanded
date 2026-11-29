@@ -7,15 +7,16 @@ internal static class NightVisionRenderer
 {
     private const float MeterRadius = 50f;
 
-    private readonly record struct Settings(Color PhosphorColor, float Noise, float GrainSize,
+    private readonly record struct Settings(Color? PhosphorColor, float? FixedGain, float Noise, float GrainSize,
         float Scanline, float ScanlineWidth, float Vignette, float Lens, float FadeTime, float Ambient,
         ThermalDisplay Mode, Color LineColor, float ThermalStrength, float LineThickness)
     {
-        internal Settings(NightVision nv) : this(nv.Color,
+        internal Settings(NightVision nv) : this(nv.Color, nv.Gain,
             nv.Noise, ClampWidth(nv.GrainSize, 1f, 16f, 1f), nv.Scanline, ClampWidth(nv.ScanlineWidth, 0.5f, 12f, 1f),
             nv.Vignette, nv.Lens, nv.FadeTime, nv.AmbientBoost, nv.ThermalMode,
             nv.ThermalLineColor, nv.ThermalStrength * nv.ThermalBlend * nv.ThermalLineColor.A / 255f,
-            ClampWidth(nv.ThermalLineThickness, 1f, 12f, 2f)) { }
+            ClampWidth(nv.ThermalLineThickness, 1f, 12f, 2f))
+        { }
 
         internal bool DrawThermal => ThermalStrength > 0 && Mode is ThermalDisplay.Edge or ThermalDisplay.Full;
 
@@ -74,7 +75,7 @@ internal static class NightVisionRenderer
             }
             catch (Exception ex)
             {
-                Barotrauma.DebugConsole.ThrowError("VCE night vision shader could not load. Using the game's monochrome effect.", ex);
+                Barotrauma.DebugConsole.ThrowError("VCE night vision shader could not load. Using fallback rendering.", ex);
                 effect = screen.MonochromeEffect.Clone();
                 fallback = true;
             }
@@ -97,6 +98,7 @@ internal static class NightVisionRenderer
     {
         var scene = screen.renderTargetFinal;
         if (blend <= 0 || effect == null) return scene;
+        if (fallback && !settings.PhosphorColor.HasValue) return scene;
         var graphics = batch.GraphicsDevice;
         var viewport = graphics.Viewport;
         var view = new Rectangle(0, 0, scene.Width, scene.Height);
@@ -108,19 +110,21 @@ internal static class NightVisionRenderer
         if (fallback)
         {
             // The stock shader takes luminance weights.
-            parameters["monoColor"]?.SetValue(new Vector3(0.299f, 0.587f, 0.114f) * 1.5f);
+            parameters["monoColor"]?.SetValue(new Vector3(0.299f, 0.587f, 0.114f) * (settings.FixedGain ?? 1.5f));
         }
         else
         {
             parameters["Pixel"].SetValue(new Vector2(1f / scene.Width, 1f / scene.Height));
             parameters["GrainSeed"].SetValue(GrainSeed(Timing.TotalTimeUnpaused));
-            parameters["PhosphorColor"].SetValue(settings.PhosphorColor.ToVector3());
+            parameters["PhosphorColor"].SetValue(settings.PhosphorColor.GetValueOrDefault().ToVector3());
+            parameters["UsePhosphorColor"].SetValue(settings.PhosphorColor.HasValue ? 1f : 0f);
+            parameters["FixedGain"].SetValue(settings.FixedGain ?? -1f);
             parameters["Noise"].SetValue(settings.Noise);
             parameters["GrainSize"].SetValue(settings.GrainSize);
             parameters["Scanline"].SetValue(settings.Scanline);
             parameters["ScanlineWidth"].SetValue(settings.ScanlineWidth);
             parameters["Vignette"].SetValue(settings.Vignette);
-            parameters["Lens"].SetValue(settings.Lens);
+            parameters["Lens"].SetValue(settings.PhosphorColor.HasValue ? settings.Lens : 0f);
             parameters["Blend"].SetValue(blend);
             parameters["LineColor"].SetValue(settings.LineColor.ToVector3());
             var mask = thermal.Mask;
@@ -146,7 +150,18 @@ internal static class NightVisionRenderer
         var exposureTexture = graphics.Textures[2];
         try
         {
-            if (!fallback) MeasureExposure(graphics, batch, scene, effect, PlayerInput.LatestMousePosition, screen.Cam.Transform);
+            if (!fallback)
+            {
+                if (settings.FixedGain.HasValue)
+                {
+                    hasExposure = false;
+                    parameters["ExposureTexture"].SetValue(scene);
+                }
+                else
+                {
+                    MeasureExposure(graphics, batch, scene, effect, PlayerInput.LatestMousePosition, screen.Cam.Transform);
+                }
+            }
 
             // DrawMap has finished using this full-size intermediate and is about to present the world.
             graphics.SetRenderTarget(screen.renderTarget);

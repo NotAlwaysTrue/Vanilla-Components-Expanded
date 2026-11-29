@@ -15,7 +15,8 @@ Night vision renders for the local player while its switch is enabled and the co
 | --- | --- | --- | --- | --- | --- | --- |
 | Equipment | `FadeTime` | float | Time to fade in or out | Seconds | `0.2` | Zero makes the transition immediate |
 | Lighting | `AmbientBoost` | float | Minimum light-map intensity per RGB channel | 0–1 | `0.25` | Scaled by the current fade and gated by the server setting |
-| Filter | `Color` | Color | Night vision phosphor color | `R,G,B,A` | `64,255,90,255` | Uses RGB to color the amplified luminance |
+| Filter | `Color` | Color | Night vision phosphor color | `R,G,B,A` or empty | Omitted | Omit for brightness-only night vision. Use `Color=""` to clear an inherited color |
+| Filter | `Gain` | float | Fixed brightness multiplier | Finite, non-negative number | Automatic | Setting a value disables exposure metering. `1` is unity gain |
 | Filter | `Noise` | float | Grain amplitude | Non-negative strength | `0.04` | Fixed per device |
 | Filter | `GrainSize` | float | Nominal grain size | 1–16 screen pixels | `1` | Two rotated grids reduce visible repetition |
 | Filter | `Scanline` | float | Dim alternating pixel rows | 0–1 recommended | `0.04` | Zero disables scanlines |
@@ -35,7 +36,8 @@ Night vision renders for the local player while its switch is enabled and the co
 ## Behavior
 
 - **Automatic exposure.** The GPU averages luminance samples within 50 world units of the mouse cursor, scaled by camera zoom. Gain adapts smoothly within 6×–16×, decreasing faster over bright areas than it increases over dark areas.
-- **Color response.** The filter amplifies scene luminance and displays it in the configured phosphor `Color`. Scene pixels with the same luminance have the same color under the same filter conditions.
+- **Color response.** With `Color`, the filter displays amplified luminance in the configured phosphor color and applies the configured grain, scanlines, vignette, and lens distortion. Omit `Color` to amplify the scene's RGB channels equally, limited by the brightest channel to preserve hue. The thermal overlay uses its own settings.
+- **Fixed gain.** `Gain` directly scales scene brightness before display limits and configured visual effects. The camera skips exposure metering and the adaptive tone curve. Omitted, negative, or non-finite values use automatic exposure.
 - **Ambient light.** The client applies the brightness floor to the completed light map, after rooms and characters have been drawn. This reveals detail inside dark hulls as well as outside. Normal scene lighting still goes through vanilla line-of-sight processing. With `AmbientBoost="0"`, the filter amplifies existing illumination, including the faint halo around the player. Disabling **Allow night vision to raise ambient light** gives all goggles this behavior.
 - **Thermal overlay.** `Edge` draws a colored outline with a bright inner halo and a fainter outer halo. `Full` fills the silhouettes of targets and their worn equipment. The device refreshes the target list and mask at the configured rate. A cached mask follows camera movement between captures.
 - **Silhouettes.** The mask uses the native wearable layers and interpolated limb poses. Limbs retain their thermal coverage when the normal character draw hides them through a limb setting or worn item. The mask runs at half the scene dimensions with a maximum width or height of 1920 pixels.
@@ -47,14 +49,16 @@ Night vision renders for the local player while its switch is enabled and the co
 Add this component alongside a head-slot `Wearable` to create green goggles with orange thermal edges.
 
 ```xml
-<NightVision FadeTime="0.4" AmbientBoost="0.25"
+<NightVision FadeTime="0.4" AmbientBoost="0.25" Color="64,255,90,255"
              Noise="0.04" GrainSize="1" Scanline="0.04" ScanlineWidth="1"
              ThermalMode="Edge" ThermalLineColor="255,120,30,255"
              ThermalRefreshRate="20" ThermalLineThickness="2" />
 ```
 
+For brightness-only night vision with a fixed 2× multiplier and no thermal overlay, use `<NightVision Gain="2" ThermalStrength="0" />`.
+
 The local test pack includes an example wearable. [Test item XML](../.Test/testItems.xml)
 
 ## Notes
 
-The clients embed MGFX v8 effects built with MonoGame 3.7.1. Recompile the shader with 2MGFX using `/Profile:DirectX_11` for Windows and `/Profile:OpenGL` for Linux and macOS. The DirectX pixel input signature must match SpriteBatch's vertex output order (`SV_Position`, `COLOR0`, `TEXCOORD0`). If loading fails, the client logs the error and uses the game's monochrome effect with the brightness floor and fades.
+The clients embed MGFX v8 effects built with MonoGame 3.7.1. Recompile the shader with 2MGFX using `/Profile:DirectX_11` for Windows and `/Profile:OpenGL` for Linux and macOS. The DirectX pixel input signature must match SpriteBatch's vertex output order (`SV_Position`, `COLOR0`, `TEXCOORD0`). If loading fails, the client logs the error. The fallback uses the game's monochrome effect for devices with a phosphor color and the brightness floor for brightness-only devices.

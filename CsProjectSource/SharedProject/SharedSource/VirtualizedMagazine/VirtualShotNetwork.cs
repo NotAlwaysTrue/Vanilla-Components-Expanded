@@ -61,7 +61,9 @@ internal static class VirtualShotNetwork
     internal static void SendImpact(FiredRound round, ActionType result, Limb? limb, Entity? target, Vector2 position) =>
         Send(VceNetworkHeader.Impact, new VirtualShotImpact
         {
-            Round = round, Position = position, TargetId = target?.ID ?? 0,
+            Round = round,
+            Position = position,
+            TargetId = target?.ID ?? 0,
             LimbIndex = limb == null ? -1 : Array.IndexOf(limb.character.AnimController.Limbs, limb),
             Success = result == ActionType.OnSuccess
         });

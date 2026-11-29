@@ -1,5 +1,4 @@
 <Project>
-
   <!--
     Keeps the package files that Barotrauma reads from the mod root in sync with the build:
 
@@ -7,18 +6,14 @@
                        Do not edit it by hand - it is overwritten on every build.
       filelist.xml   : the %ModName% token is replaced with $(ModName). Everything else is left untouched.
   -->
-
-  <UsingTask TaskName="GenerateModPackageFiles" TaskFactory="RoslynCodeTaskFactory"
-             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+  <UsingTask TaskName="GenerateModPackageFiles" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup>
       <ModName ParameterType="System.String" Required="true" />
       <PluginInfoPath ParameterType="System.String" Required="true" />
       <FileListPath ParameterType="System.String" Required="true" />
     </ParameterGroup>
-
     <Task>
-      <Code Type="Fragment" Language="cs">
-<![CDATA[
+      <Code Type="Fragment" Language="cs"><![CDATA[
 char pct = (char)37;
 string modDir = pct + "ModDir" + pct;
 string modNameToken = pct + "ModName" + pct;
@@ -86,16 +81,10 @@ System.Action<string, string> save = delegate (string path, string text)
 
 save(PluginInfoPath, pluginInfo);
 save(FileListPath, fileList);
-]]>
-      </Code>
+]]></Code>
     </Task>
   </UsingTask>
-
-  <Target Name="GenerateModPackageFiles" BeforeTargets="BeforeBuild"
-          Condition="'$(ModName)' != '' and '$(DesignTimeBuild)' != 'true'">
-    <GenerateModPackageFiles ModName="$(ModName)"
-                             PluginInfoPath="$(PluginInfoPath)"
-                             FileListPath="$(FileListPath)" />
+  <Target Name="GenerateModPackageFiles" BeforeTargets="BeforeBuild" Condition="'$(ModName)' != '' and '$(DesignTimeBuild)' != 'true'">
+    <GenerateModPackageFiles ModName="$(ModName)" PluginInfoPath="$(PluginInfoPath)" FileListPath="$(FileListPath)" />
   </Target>
-
 </Project>

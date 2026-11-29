@@ -50,7 +50,7 @@ namespace VCE_VirtualizedMagazine
                             continue;
                         }
 
-                        if (!(ItemPrefab.Prefabs.TryGet(magid, out var itemprefab) 
+                        if (!(ItemPrefab.Prefabs.TryGet(magid, out var itemprefab)
                             && MagazinePrefab.Prefabs.TryGet(magprefabid, out var magazineprefab)))
                         {
                             DebugConsole.AddWarning($"Warning: Invalid PrefabIdentifier for MagazineFactory {Item.Prefab.Identifier}");
@@ -59,9 +59,9 @@ namespace VCE_VirtualizedMagazine
 
                         var amount = subElement.GetAttributeInt("Amount", 1);
 
-                        for(int i = 0; i < amount; i++)
+                        for (int i = 0; i < amount; i++)
                         {
-                            MagazineData.Add((itemprefab, magazineprefab)); 
+                            MagazineData.Add((itemprefab, magazineprefab));
                         }
 
                         continue;
@@ -107,9 +107,9 @@ namespace VCE_VirtualizedMagazine
                 else
                 {
                     IsActive = true;
-                    Entity.Spawner?.AddItemToSpawnQueue(itemprefab, 
-                                                        Item.ParentInventory, 
-                                                        spawnIfInventoryFull: true, 
+                    Entity.Spawner?.AddItemToSpawnQueue(itemprefab,
+                                                        Item.ParentInventory,
+                                                        spawnIfInventoryFull: true,
                                                         onSpawned: (i) =>
                                                         {
                                                             LoadAmmoForItem(i, magazineprefab);

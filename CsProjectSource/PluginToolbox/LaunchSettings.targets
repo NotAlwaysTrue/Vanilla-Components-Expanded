@@ -9,19 +9,15 @@
     override, or the <repo>\..\..\Barotrauma.exe fallback) and writes
     Properties\launchSettings.json, which is generated output - edit the template instead.
   -->
-
-  <UsingTask TaskName="GenerateLaunchSettings" TaskFactory="RoslynCodeTaskFactory"
-             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+  <UsingTask TaskName="GenerateLaunchSettings" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup>
       <TemplatePath ParameterType="System.String" Required="true" />
       <OutputPath ParameterType="System.String" Required="true" />
       <ExecutablePath ParameterType="System.String" Required="false" />
       <GameDirectory ParameterType="System.String" Required="false" />
     </ParameterGroup>
-
     <Task>
-      <Code Type="Fragment" Language="cs">
-<![CDATA[
+      <Code Type="Fragment" Language="cs"><![CDATA[
 const string token = "{{BarotraumaExePath}}";
 
 if (!System.IO.File.Exists(TemplatePath))
@@ -74,17 +70,10 @@ System.Action<string, string> save = delegate (string path, string text)
 };
 
 save(OutputPath, json);
-]]>
-      </Code>
+]]></Code>
     </Task>
   </UsingTask>
-
-  <Target Name="GenerateLaunchSettings" BeforeTargets="BeforeBuild"
-          Condition="'$(DesignTimeBuild)' != 'true'">
-    <GenerateLaunchSettings TemplatePath="$(MSBuildProjectDirectory)\Properties\launchSettings.template.json"
-                            OutputPath="$(MSBuildProjectDirectory)\Properties\launchSettings.json"
-                            ExecutablePath="$(BarotraumaExePath)"
-                            GameDirectory="$(ModRootDir)" />
+  <Target Name="GenerateLaunchSettings" BeforeTargets="BeforeBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <GenerateLaunchSettings TemplatePath="$(MSBuildProjectDirectory)\Properties\launchSettings.template.json" OutputPath="$(MSBuildProjectDirectory)\Properties\launchSettings.json" ExecutablePath="$(BarotraumaExePath)" GameDirectory="$(ModRootDir)" />
   </Target>
-
 </Project>

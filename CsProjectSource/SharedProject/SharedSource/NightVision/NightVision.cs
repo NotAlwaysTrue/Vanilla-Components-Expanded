@@ -6,7 +6,8 @@ public enum ThermalDisplay { Edge = 3, Full = 4 }
 
 public sealed partial class NightVision : ItemComponent
 {
-    [Serialize("64,255,90,255", IsPropertySaveable.No)] public Color Color { get; set; }
+    public Color? Color { get; }
+    public float? Gain { get; }
     [Serialize(0.04f, IsPropertySaveable.No)] public float Noise { get; set; }
     [Serialize(1f, IsPropertySaveable.No)] public float GrainSize { get; set; }
     [Serialize(0.04f, IsPropertySaveable.No)] public float Scanline { get; set; }
@@ -25,5 +26,10 @@ public sealed partial class NightVision : ItemComponent
     [Serialize(16, IsPropertySaveable.No)] public int MaxThermalTargets { get; set; }
     [Serialize(false, IsPropertySaveable.No)] public bool ShowDead { get; set; }
 
-    public NightVision(Item item, ContentXElement element) : base(item, element) { }
+    public NightVision(Item item, ContentXElement element) : base(item, element)
+    {
+        Color = element.GetAttributeColor("color");
+        float gain = element.GetAttributeFloat("gain", float.NaN);
+        Gain = float.IsFinite(gain) && gain >= 0f ? gain : null;
+    }
 }
