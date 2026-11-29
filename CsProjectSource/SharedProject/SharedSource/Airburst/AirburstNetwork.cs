@@ -25,7 +25,7 @@ internal static class AirburstNetwork
     private static void Receive(Aim aim, Barotrauma.Networking.Client client)
     {
         if (client.Character is not { } user || user.ID != aim.ShooterId ||
-            !float.IsFinite(aim.Range) || aim.Range < 0 ||
+            !float.IsFinite(aim.Range) || aim.Range <= 0 ||
             Entity.FindEntityByID(aim.ItemId) is not Item ammo ||
             ammo.GetComponent<AirburstProjectile>() is not { } fuse) return;
         if (fuse.Accept(user, aim.Range)) return;
