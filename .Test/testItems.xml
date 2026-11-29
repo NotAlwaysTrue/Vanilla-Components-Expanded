@@ -117,13 +117,18 @@
     <Wearable slots="Any,Head">
       <sprite texture="Content/Items/JobGear/TalentGear.png" limb="Head" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.65" sourcerect="1,192,64,31" origin="0.4,0.5" />
     </Wearable>
-    <NightVision fadetime="0.4" ambientboost="0.25" thermalmode="Full" />
+    <NightVision ambientboost="0.25">
+      <Thermal mode="Full" />
+    </NightVision>
   </Item>
-  <!--ENVG: 65,180,180,100/255,69,0,120-->
+  <!--ENVG: 90,180,180,150/255,69,0,120-->
   <!--WHOT: 50, 50, 50, 255/200,200,200,255-->
   <!--BHOT: 200,200,200,200/0,0,0,255-->
   <Item identifier="vcenightvisionedge" name="VCE Night Vision Test - Thermal Edge" variantof="vcenightvisiontest">
-    <NightVision fadetime="0.0" ambientboost="0.2" noise="0.1" grainsize="1" scanline="0" scanlinewidth="2" vignette="0.0" lens="0" thermalmode="Edge" thermalrange="20000" thermallinecolor="255,69,0,120" thermallinethickness="2" thermalstrength="5" thermalblend="1" thermalrefreshrate="40" maxthermaltargets="16" showdead="true" />
+    <NightVision gain="2,12" ambientboost="0.0" noise="0.1" grainsize="1" scanline="0" scanlinewidth="2" vignette="0.0" lens="0">
+      <Thermal mode="Edge" range="20000" linecolor="255,69,0,120" linethickness="2"
+               strength="5" blend="1" refreshrate="40" maxtargets="16" showdead="false" />
+    </NightVision>
   </Item>
   <Item identifier="vcenightvisionlamp" name="" variantof="lamp">
     <LightComponent powerconsumption="0" range="1400" ison="true" />

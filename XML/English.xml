@@ -76,5 +76,10 @@
   <entitydescription.vcenightvisionlamp>Switchable room light for comparing night vision in light and darkness.</entitydescription.vcenightvisionlamp>
   <vce.nightvision.ambient>Allow night vision to raise ambient light</vce.nightvision.ambient>
   <vce.nightvision.toggle>Toggle Night Vision</vce.nightvision.toggle>
-  <vce.nightvision.toggle.tooltip>Press while wearing night vision goggles to switch night vision on or off.</vce.nightvision.toggle.tooltip>
+  <vce.nightvision.toggle.tooltip>Press while wearing goggles to cycle through night vision with thermal imaging, night vision only, and off.</vce.nightvision.toggle.tooltip>
+  <vce.nightvision.samplepoint>Night Vision Sampling Point</vce.nightvision.samplepoint>
+  <vce.nightvision.samplepoint.tooltip>Choose the center of the automatic exposure sampling area.</vce.nightvision.samplepoint.tooltip>
+  <vce.nightvision.samplepoint.cursor>Cursor</vce.nightvision.samplepoint.cursor>
+  <vce.nightvision.samplepoint.character>Character</vce.nightvision.samplepoint.character>
+  <vce.nightvision.targetbrightness>Night Vision Target Brightness (-1 for Default)</vce.nightvision.targetbrightness>
 </infotexts>

@@ -42,13 +42,15 @@ sampler Exposure : register(s2) = sampler_state
     AddressU = Clamp;
     AddressV = Clamp;
 };
-float2 Pixel, MeterUv, MeterRadiusUv;
-float Noise, GrainSize, Scanline, ScanlineWidth, Vignette, Lens, Blend, Thermal;
-float ExposureDeltaTime, FixedGain, UsePhosphorColor, ThermalLineThickness, ThermalFill;
+float2 Pixel, MeterUv, MeterRadiusUv, ExposureRange;
+float Noise, GrainSize, Scanline, ScanlineWidth, Vignette, Lens, Thermal;
+float ExposureDeltaTime, MeterTargetLuminance, UsePhosphorColor, ThermalLineThickness, ThermalFill;
 float3 ThermalUvX, ThermalUvY;
 float3 PhosphorColor, LineColor, GrainSeed;
-static const float MinExposure = 2.584962501; // log2(6)
-static const float MaxExposure = 4;           // log2(16)
+static const float LowLightStart = 2.584962501; // log2(6)
+static const float LowLightEnd = 4;            // log2(16)
+static const float InnerHaloSpread = 6;
+static const float OuterHaloSpread = 12;
 static const float InnerHaloStrength = 0.38;
 static const float OuterHaloStrength = 0.13;
 
@@ -64,7 +66,8 @@ float2 lensUv(float2 center, float radiusSquared)
 // Store a 16-bit exposure value on ordinary RGBA8 targets on both graphics backends.
 float4 encodeExposure(float ev)
 {
-    float packed = floor(saturate((ev - MinExposure) / (MaxExposure - MinExposure)) * 65535 + 0.5);
+    float span = max(ExposureRange.y - ExposureRange.x, 1e-6);
+    float packed = floor(saturate((ev - ExposureRange.x) / span) * 65535 + 0.5);
     float high = floor(packed / 256);
     return float4(high / 255, (packed - high * 256) / 255, 0, 1);
 }
@@ -72,7 +75,7 @@ float4 encodeExposure(float ev)
 float readExposure()
 {
     float2 encoded = SAMPLE_EXPOSURE(float2(0.5, 0.5)).rg;
-    return lerp(MinExposure, MaxExposure, dot(encoded, float2(65280.0 / 65535.0, 255.0 / 65535.0)));
+    return lerp(ExposureRange.x, ExposureRange.y, dot(encoded, float2(65280.0 / 65535.0, 255.0 / 65535.0)));
 }
 
 float4 MeterPixel(float4 position : SV_Position, float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR_TARGET
@@ -94,8 +97,12 @@ float4 MeterPixel(float4 position : SV_Position, float4 color : COLOR0, float2 u
         }
     }
     float measured = sum / max(1, count);
-    float targetLuminance = lerp(0.14, 0.24, smoothstep(0.08, 0.55, measured));
-    float desired = clamp(log2(targetLuminance / max(measured, 1.0 / 1024)), MinExposure, MaxExposure);
+    float targetLuminance = MeterTargetLuminance < 0
+        ? lerp(0.14, 0.24, smoothstep(0.08, 0.55, measured))
+        : MeterTargetLuminance;
+    float desired = targetLuminance > 0
+        ? clamp(log2(targetLuminance / max(measured, 1.0 / 1024)), ExposureRange.x, ExposureRange.y)
+        : ExposureRange.x;
     if (ExposureDeltaTime < 0)
         return encodeExposure(desired);
 
@@ -122,12 +129,8 @@ float grainHash(float2 cell, float3 phase)
 
 float phosphorIntensity(float sceneLuminance, float gain, float lowLight, float radiusSquared, float2 uv)
 {
-    float value = sceneLuminance * gain;
-    if (FixedGain < 0)
-    {
-        float signal = value + 0.01 * lowLight;
-        value = pow(saturate(signal / (1 + signal)), lerp(1, 0.9, lowLight));
-    }
+    float signal = sceneLuminance * gain + 0.01 * lowLight;
+    float value = pow(saturate(signal / (1 + signal)), lerp(1, 0.9, lowLight));
     float2 pixelCenter = uv / Pixel;
     if (Noise > 0)
     {
@@ -157,14 +160,9 @@ float4 NightPixel(float4 position : SV_Position, float4 color : COLOR0, float2 u
     float r2 = dot(center, center);
     float2 sampleUV = lensUv(center, r2);
     float3 sceneColor = SAMPLE_SCENE(sampleUV).rgb;
-    float gain = FixedGain;
-    float lowLight = 0;
-    [branch] if (gain < 0)
-    {
-        float ev = readExposure();
-        gain = exp2(ev);
-        lowLight = smoothstep(MinExposure, MaxExposure, ev);
-    }
+    float ev = readExposure();
+    float gain = min(exp2(ev), 3.402823466e38);
+    float lowLight = smoothstep(LowLightStart, LowLightEnd, ev);
 
     float3 result;
     [branch] if (UsePhosphorColor > 0)
@@ -194,15 +192,15 @@ float4 NightPixel(float4 position : SV_Position, float4 color : COLOR0, float2 u
                 float2 dy = Pixel.y * float2(ThermalUvX.y, ThermalUvY.y);
                 float edge = maskEdge(maskUV, radius * dx, radius * dy);
                 float core = smoothstep(0.03, 0.55, edge);
-                float inner = smoothstep(0.02, 1.0, maskEdge(maskUV, (radius + 4) * dx, (radius + 4) * dy));
-                float outer = smoothstep(0.02, 1.0, maskEdge(maskUV, (radius + 8) * dx, (radius + 8) * dy));
+                float innerRadius = radius + InnerHaloSpread;
+                float outerRadius = radius + OuterHaloSpread;
+                float inner = smoothstep(0.02, 1.0, maskEdge(maskUV, innerRadius * dx, innerRadius * dy));
+                float outer = smoothstep(0.02, 1.0, maskEdge(maskUV, outerRadius * dx, outerRadius * dy));
                 float halo = (InnerHaloStrength * inner + OuterHaloStrength * outer) * (1 - core);
                 result += LineColor * (core * Thermal + saturate(Thermal) * halo);
             }
         }
     }
-    if (Blend < 1)
-        result = lerp(SAMPLE_SCENE(uv).rgb, saturate(result), Blend);
     return float4(saturate(result), 1);
 }
 

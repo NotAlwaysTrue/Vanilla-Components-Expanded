@@ -1,6 +1,7 @@
 ﻿using Barotrauma;
 using Barotrauma.Plugins;
 using Microsoft.Xna.Framework.Input;
+using VCE_NightVision;
 
 namespace VanillaComponentsExpanded;
 
@@ -10,10 +11,14 @@ public partial class VCEPlugin
     private static VCEKeySetting firemodekeysetting;
     private static IntSetting caculatorstep;
     private static VCEKeySetting? nightVisionToggleSetting;
+    private static NightVisionSamplePointSetting? nightVisionSamplePointSetting;
+    private static IntSetting? nightVisionTargetBrightnessSetting;
     public static KeyOrMouse SRW_SwitchKey => switchkeysetting.KeyValue;
     public static KeyOrMouse SRW_FireModeSwitchKey => firemodekeysetting.KeyValue;
     public static int SRW_CaculatorStepPerSecond => caculatorstep.Value;
     internal static KeyOrMouse NightVisionToggleKey => nightVisionToggleSetting.KeyValue;
+    internal static bool NightVisionSampleAtCharacter => nightVisionSamplePointSetting?.SampleAtCharacter == true;
+    internal static int NightVisionTargetBrightness => nightVisionTargetBrightnessSetting?.Value ?? -1;
     public partial void InitProjectSpecific()
     {
         SettingsService.RegisterSetting(new VCEKeySetting($"SRW_SwitchKey".ToIdentifier(), Keys.F.ToString(), label: TextManager.Get("SRW.SwitchKey").Fallback("SRW Switch Key"))
@@ -50,5 +55,17 @@ public partial class VCEPlugin
         };
         SettingsService.RegisterSetting(nightVisionToggle);
         nightVisionToggleSetting = nightVisionToggle;
+
+        nightVisionSamplePointSetting = new NightVisionSamplePointSetting();
+        SettingsService.RegisterSetting(nightVisionSamplePointSetting);
+
+        nightVisionTargetBrightnessSetting = new IntSetting("vce.nightvision.targetbrightness".ToIdentifier(), -1,
+            TextManager.Get("vce.nightvision.targetbrightness"))
+        {
+            ShowInUI = true,
+            SyncMode = SettingSyncMode.NoSync,
+            Range = (-1, 255)
+        };
+        SettingsService.RegisterSetting(nightVisionTargetBrightnessSetting);
     }
 }

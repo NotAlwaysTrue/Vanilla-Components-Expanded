@@ -3,59 +3,70 @@
 - Type: `VCE_NightVision.NightVision : ItemComponent` with client-side rendering
 - XML element: `<NightVision>` on an equippable item
 - Sources: [NightVision.cs](../CsProjectSource/SharedProject/SharedSource/NightVision/NightVision.cs), [client rendering](../CsProjectSource/ClientProject/ClientSource/NightVision), [NightVision.fx](../CsProjectSource/Shaders/NightVision.fx)
-- Settings: `vce.nightvision.toggle` (default `K`) and `vce.nightvision.ambient` (default `true`)
+- Settings: `vce.nightvision.toggle` (default `K`), `vce.nightvision.samplepoint` (default `Cursor`), `vce.nightvision.targetbrightness` (default `-1`) and `vce.nightvision.ambient` (default `true`)
 
 ## Overview
 
-Night vision renders for the local player while its switch is enabled and the controlled character wears an eligible device. The goggles can brighten a dark compartment, tint the scene, and optionally highlight nearby characters. The world filter leaves the HUD in its usual colors. The client setting **Toggle Night Vision** accepts a keyboard or mouse binding and switches the whole effect on or off for all goggles. The switch applies across equipment changes for the current round.
+Night vision renders for the local player while its switch is enabled and the controlled character wears an eligible device. The goggles can brighten a dark compartment, tint the scene, and optionally highlight nearby characters. The world filter leaves the HUD in its usual colors. **Toggle Night Vision** accepts a keyboard or mouse binding and cycles through night vision with thermal imaging, night vision only, and off. Devices without an active thermal configuration switch between night vision and off. Changes take effect immediately. Each round starts with night vision and thermal imaging enabled, and the selected mode applies across equipment changes.
 
 ## Properties
 
 | Category | Property Name | Property Type | Purpose | Supported Values | Default | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| Equipment | `FadeTime` | float | Time to fade in or out | Seconds | `0.2` | Zero makes the transition immediate |
-| Lighting | `AmbientBoost` | float | Minimum light-map intensity per RGB channel | 0–1 | `0.25` | Scaled by the current fade and gated by the server setting |
-| Filter | `Color` | Color | Night vision phosphor color | `R,G,B,A` or empty | Omitted | Omit for brightness-only night vision. Use `Color=""` to clear an inherited color |
-| Filter | `Gain` | float | Fixed brightness multiplier | Finite, non-negative number | Automatic | Setting a value disables exposure metering. `1` is unity gain |
+| Lighting | `AmbientBoost` | float | Minimum light-map intensity per RGB channel | 0–1 | `0.25` | Gated by the server setting |
+| Filter | `Color` | Color | Phosphor color and target luminance | `R,G,B,A` or empty | Omitted | RGB supplies the tint. Alpha sets the exposure target. Use `Color=""` to clear an inherited color |
+| Filter | `Gain` | float pair | Automatic brightness multiplier range | `min,max`, both finite and greater than zero, with `min <= max` | `6,16` | `1` is unity gain. Missing or invalid values use the default range |
 | Filter | `Noise` | float | Grain amplitude | Non-negative strength | `0.04` | Fixed per device |
 | Filter | `GrainSize` | float | Nominal grain size | 1–16 screen pixels | `1` | Two rotated grids reduce visible repetition |
 | Filter | `Scanline` | float | Dim alternating pixel rows | 0–1 recommended | `0.04` | Zero disables scanlines |
 | Filter | `ScanlineWidth` | float | Width of each dark stripe | 0.5–12 screen pixels | `1` | The gap uses the same width. Fractional coverage smooths subpixel edges |
 | Filter | `Vignette` | float | Darken the edges of the image | Non-negative strength | `0.22` | Strongest near the corners |
 | Filter | `Lens` | float | Distort the sampled image radially | Number | `0` | Zero preserves the original geometry |
-| Thermal | `ThermalMode` | enum | Choose a character overlay | `Edge`, `Full` | `Edge` | Select a glowing outline or a filled silhouette |
-| Thermal | `ThermalRange` | float | Maximum target distance from wearer | Display units | `20000` | Also filters by camera viewport with a margin |
-| Thermal | `ThermalLineColor` | Color | Overlay color and opacity | `R,G,B,A` | `255,255,255,220` | Colors the outline or the fill |
-| Thermal | `ThermalLineThickness` | float | Nominal outline width | 1–12 screen pixels | `2` | Applies to `Edge` |
-| Thermal | `ThermalStrength` | float | Intensity of the highlight | Non-negative | `1` | Multiplied by `ThermalBlend` |
-| Thermal | `ThermalBlend` | float | Scale the overlay contribution | 0–1 recommended | `1` | Zero suppresses the overlay |
-| Thermal | `ThermalRefreshRate` | int | Refresh eligible targets and capture their outlines | 1–120 Hz | `20` | The cached outline follows camera movement between captures |
-| Thermal | `MaxThermalTargets` | int | Maximum highlighted characters | 0–32 | `16` | Closest eligible characters first |
-| Thermal | `ShowDead` | bool | Include dead characters | Boolean | `false` | Other visibility filters still apply |
+
+### Thermal sub-element
+
+Add `<Thermal />` inside `<NightVision>` to enable thermal rendering with the defaults below.
+
+| Property | Type | Supported values | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `Mode` | enum | `Edge`, `Full` | `Edge` | Select a glowing outline or a filled silhouette |
+| `Range` | float | Display units | `20000` | Maximum distance from wearer. The normal filter also checks the camera viewport with a margin |
+| `LineColor` | Color | `R,G,B,A` | `255,255,255,220` | Color and opacity of the outline or fill |
+| `LineThickness` | float | 1–12 screen pixels | `2` | Applies to `Edge` |
+| `Strength` | float | Non-negative | `1` | Highlight intensity, multiplied by `Blend` |
+| `Blend` | float | 0–1 recommended | `1` | Zero suppresses the overlay |
+| `RefreshRate` | int | 1–120 Hz | `20` | Target selection and mask refresh rate |
+| `MaxTargets` | int | 0–32 | `16` | Closest eligible characters first |
+| `ShowDead` | bool | Boolean | `false` | Include dead characters during normal selection |
+| `ForceDraw` | bool | Boolean | `false` | Include all loaded living characters, including the wearer, at each refresh |
 
 ## Behavior
 
-- **Automatic exposure.** The GPU averages luminance samples within 50 world units of the mouse cursor, scaled by camera zoom. Gain adapts smoothly within 6×–16×, decreasing faster over bright areas than it increases over dark areas.
+- **Automatic exposure.** The GPU averages luminance samples within 50 world units of the selected sampling point, scaled by camera zoom. Choose `Cursor` or `Character` in the client settings. `Character` centers the sample on the controlled character's draw position and falls back to the cursor when the character has no drawable pose. Gain adapts smoothly within the configured range, decreasing faster over bright areas than it increases over dark areas.
+- **Target luminance.** The client setting **Night Vision Target Brightness** overrides the metering target on all devices. Values from `0` to `255` map to `0` to `1` before tone mapping, and the device's `Gain` range still bounds the result. Zero selects the minimum gain. The default `-1` uses the device's `Color` alpha or chooses the target from scene brightness when `Color` is omitted or empty.
 - **Color response.** With `Color`, the filter displays amplified luminance in the configured phosphor color and applies the configured grain, scanlines, vignette, and lens distortion. Omit `Color` to amplify the scene's RGB channels equally, limited by the brightest channel to preserve hue. The thermal overlay uses its own settings.
-- **Fixed gain.** `Gain` directly scales scene brightness before display limits and configured visual effects. The camera skips exposure metering and the adaptive tone curve. Omitted, negative, or non-finite values use automatic exposure.
-- **Ambient light.** The client applies the brightness floor to the completed light map, after rooms and characters have been drawn. This reveals detail inside dark hulls as well as outside. Normal scene lighting still goes through vanilla line-of-sight processing. With `AmbientBoost="0"`, the filter amplifies existing illumination, including the faint halo around the player. Disabling **Allow night vision to raise ambient light** gives all goggles this behavior.
+- **Ambient light.** The client applies the brightness floor to the completed light map. This reveals detail inside dark hulls as well as outside. Set `AmbientBoost="0"` or disable **Allow night vision to raise ambient light** to amplify the available scene lighting. The vanilla character halo returns as soon as night vision is inactive. Normal scene lighting still goes through vanilla line-of-sight processing.
 - **Thermal overlay.** `Edge` draws a colored outline with a bright inner halo and a fainter outer halo. `Full` fills the silhouettes of targets and their worn equipment. The device refreshes the target list and mask at the configured rate. A cached mask follows camera movement between captures.
 - **Silhouettes.** The mask uses the native wearable layers and interpolated limb poses. Limbs retain their thermal coverage when the normal character draw hides them through a limb setting or worn item. The mask runs at half the scene dimensions with a maximum width or height of 1920 pixels.
-- **Eligibility.** The overlay skips the wearer, disabled or removed characters, and characters marked thermally hidden or undetectable. Severed and disabled limbs are excluded. Thermal targets are selected without a per-target line-of-sight check.
-- **Wearer.** The item component activates on equip and handles the local toggle in the item's update. Unequipping, dropping, or breaking the active device lets the effect fade out. The renderer selects eligible devices from the controlled character's equipment slots, with priority given to the most recently equipped device.
+- **Eligibility.** Normal selection skips the wearer, disabled or removed characters, and characters marked thermally hidden or undetectable. `ForceDraw` bypasses these visibility rules, the distance and viewport filters, and the target count limit. It always excludes dead and removed characters. Thermal targets are selected without a per-target line-of-sight check.
+- **Wearer.** The item component activates on equip and handles the local toggle in the item's update. Unequipping, dropping, or breaking the active device stops its effect. The renderer selects eligible devices from the controlled character's equipment slots, with priority given to the most recently equipped device.
+- **Required items.** Add `<RequiredItem>` directly under `<NightVision>` to gate activation and rendering. The component checks non-optional requirements using the game's related-item rules. If a requirement stops matching, the device stops rendering. It can resume when the requirement is met again and the switch is still on. A failed attempt to switch on displays the requirement's `Msg` if configured.
 
 ## Example
 
 Add this component alongside a head-slot `Wearable` to create green goggles with orange thermal edges.
 
 ```xml
-<NightVision FadeTime="0.4" AmbientBoost="0.25" Color="64,255,90,255"
-             Noise="0.04" GrainSize="1" Scanline="0.04" ScanlineWidth="1"
-             ThermalMode="Edge" ThermalLineColor="255,120,30,255"
-             ThermalRefreshRate="20" ThermalLineThickness="2" />
+<NightVision AmbientBoost="0.25" Color="64,255,90,51"
+             Noise="0.04" GrainSize="1" Scanline="0.04" ScanlineWidth="1">
+  <Thermal Mode="Edge" LineColor="255,120,30,255" RefreshRate="20"
+           LineThickness="2" />
+</NightVision>
 ```
 
-For brightness-only night vision with a fixed 2× multiplier and no thermal overlay, use `<NightVision Gain="2" ThermalStrength="0" />`.
+For brightness-only night vision with an automatic 2×–8× multiplier, use `<NightVision Gain="2,8" />`. To force the thermal overlay to draw living characters, add `<Thermal ForceDraw="true" />` inside `<NightVision>`.
+
+Use `<RequiredItem Items="batterycell" Type="Contained" />` inside `<NightVision>` on a device with an item container to require a charged battery cell. Use `Type="Picked"` for an item in the wearer's inventory or `Type="Equipped"` for a worn or held item.
 
 The local test pack includes an example wearable. [Test item XML](../.Test/testItems.xml)
 

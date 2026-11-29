@@ -1,4 +1,6 @@
-# GuidedProjectile
+# GuidedProjectile (WIP)
+
+The guided projectile subsystem is a work in progress. Version 2.1.0 leaves its components and multiplayer handler unregistered. The reference below describes the development source.
 
 - Types: `VCE_Guidance.GuidedProjectile : Projectile`, `GuidanceDataLink : ItemComponent`, `CentralFireControl : Powered`, `GuidanceThruster : ItemComponent`
 - XML elements: `<GuidedProjectile>`, `<GuidanceDataLink>`, `<CentralFireControl>`, `<GuidanceThruster>`

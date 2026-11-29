@@ -1,4 +1,5 @@
 using Barotrauma.Lights;
+using System.Reflection;
 using System.Reflection.Emit;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -37,7 +38,7 @@ internal static class NightVisionMapPatch
 [HarmonyPatch(typeof(LightManager), nameof(LightManager.RenderLightMap))]
 internal static class NightVisionLightPatch
 {
-    private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
     {
         var code = instructions.ToList();
         var bind = AccessTools.Method(typeof(GraphicsDevice), nameof(GraphicsDevice.SetRenderTarget), new[] { typeof(RenderTarget2D) });
@@ -52,6 +53,42 @@ internal static class NightVisionLightPatch
             new CodeInstruction(OpCodes.Ldarg_2), // spriteBatch
             new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(NightVisionRenderer), nameof(NightVisionRenderer.ApplyLightFloor)))
         });
+        GuardCharacterHaloCalls(code, generator);
         return code;
+    }
+
+    private static void GuardCharacterHaloCalls(List<CodeInstruction> code, ILGenerator generator)
+    {
+        var suppress = AccessTools.PropertyGetter(typeof(NightVisionRenderer), nameof(NightVisionRenderer.SuppressCharacterHalo));
+        for (int i = code.Count - 2; i >= 0; i--)
+        {
+            var call = code[i];
+            if (call.opcode != OpCodes.Call || call.operand is not MethodInfo method ||
+                method.DeclaringType != typeof(LightManager) || method.ReturnType != typeof(void) ||
+                !method.Name.StartsWith("<RenderLightMap>g__DrawHalo|", StringComparison.Ordinal)) continue;
+
+            var parameters = method.GetParameters();
+            if (parameters.Length != 2 || parameters[0].ParameterType != typeof(Character) ||
+                !parameters[1].ParameterType.IsByRef) continue;
+
+            var draw = generator.DefineLabel();
+            var skip = generator.DefineLabel();
+            var guard = new CodeInstruction(OpCodes.Call, suppress);
+            guard.MoveLabelsFrom(call);
+            guard.MoveBlocksFrom(call);
+            call.labels.Add(draw);
+            code[i + 1].labels.Add(skip);
+            // Discard the arguments (and the receiver for an instance call) when skipping the halo.
+            var checks = new List<CodeInstruction>
+            {
+                guard,
+                new CodeInstruction(OpCodes.Brfalse, draw),
+                new CodeInstruction(OpCodes.Pop),
+                new CodeInstruction(OpCodes.Pop)
+            };
+            if (!method.IsStatic) checks.Add(new CodeInstruction(OpCodes.Pop));
+            checks.Add(new CodeInstruction(OpCodes.Br, skip));
+            code.InsertRange(i, checks);
+        }
     }
 }

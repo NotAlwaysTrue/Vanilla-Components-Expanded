@@ -76,5 +76,10 @@
   <entitydescription.vcenightvisionlamp>可切换明暗，用于对比夜视效果。</entitydescription.vcenightvisionlamp>
   <vce.nightvision.ambient>允许夜视仪提高环境光</vce.nightvision.ambient>
   <vce.nightvision.toggle>切换夜视仪</vce.nightvision.toggle>
-  <vce.nightvision.toggle.tooltip>佩戴夜视仪时按下此键，开启或关闭夜视效果。</vce.nightvision.toggle.tooltip>
+  <vce.nightvision.toggle.tooltip>佩戴夜视仪时，按此键在夜视和热成像、仅夜视、关闭之间切换。</vce.nightvision.toggle.tooltip>
+  <vce.nightvision.samplepoint>夜视采样点</vce.nightvision.samplepoint>
+  <vce.nightvision.samplepoint.tooltip>选择自动曝光采样范围的中心。</vce.nightvision.samplepoint.tooltip>
+  <vce.nightvision.samplepoint.cursor>鼠标位置</vce.nightvision.samplepoint.cursor>
+  <vce.nightvision.samplepoint.character>角色位置</vce.nightvision.samplepoint.character>
+  <vce.nightvision.targetbrightness>夜视目标亮度（-1 使用默认值）</vce.nightvision.targetbrightness>
 </infotexts>

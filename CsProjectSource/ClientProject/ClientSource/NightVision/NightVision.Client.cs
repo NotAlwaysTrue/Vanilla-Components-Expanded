@@ -4,11 +4,15 @@ namespace VCE_NightVision;
 
 public sealed partial class NightVision
 {
-    private static bool enabled = true;
+    private enum ToggleMode { Off, NightOnly, NightAndThermal }
+
+    private static ToggleMode mode = ToggleMode.NightAndThermal;
     private static ulong lastEquipOrder;
     private static double lastToggleTime = double.NegativeInfinity;
     private Character? wearer;
     private ulong equipOrder;
+
+    internal static bool ThermalEnabled => mode == ToggleMode.NightAndThermal;
 
     public override void Equip(Character character)
     {
@@ -39,15 +43,35 @@ public sealed partial class NightVision
         if (wearer is not { } user || user != Character.Controlled || lastToggleTime == Timing.TotalTime ||
             Screen.Selected != GameMain.GameScreen || !GameMain.WindowActive || GUI.InputBlockingMenuOpen ||
             DebugConsole.IsOpen || GUI.KeyboardDispatcher.Subscriber != null ||
-            VCEPlugin.NightVisionToggleKey?.IsHit() != true || FindEquippedDevice(user) != this) return;
+            VCEPlugin.NightVisionToggleKey?.IsHit() != true) return;
 
-        lastToggleTime = Timing.TotalTime;
-        enabled = !enabled;
+        ToggleFor(user);
     }
 
-    internal static NightVision? ForControlledCharacter() => enabled ? FindEquippedDevice(Character.Controlled) : null;
+    private void ToggleFor(Character user)
+    {
+        var usableDevice = FindEquippedDevice(user);
+        if ((usableDevice ?? FindEquippedDevice(user, checkRequiredItems: false)) != this) return;
 
-    private static NightVision? FindEquippedDevice(Character? user)
+        lastToggleTime = Timing.TotalTime;
+        bool hasThermal = usableDevice?.Thermal is { Draw: true };
+        if (mode != ToggleMode.Off)
+        {
+            mode = ThermalEnabled && hasThermal ? ToggleMode.NightOnly : ToggleMode.Off;
+        }
+        else if (usableDevice != null)
+        {
+            mode = hasThermal ? ToggleMode.NightAndThermal : ToggleMode.NightOnly;
+        }
+        else
+        {
+            MeetsItemRequirements(user, addMessage: true);
+        }
+    }
+
+    internal static NightVision? ForControlledCharacter() => mode == ToggleMode.Off ? null : FindEquippedDevice(Character.Controlled);
+
+    private static NightVision? FindEquippedDevice(Character? user, bool checkRequiredItems = true)
     {
         if (user is not { Removed: false, IsDead: false, Inventory: { } inventory }) return null;
 
@@ -61,6 +85,7 @@ public sealed partial class NightVision
             {
                 if (component is not NightVision { IsActive: true } device || device.wearer != user ||
                     (selected != null && device.equipOrder <= selected.equipOrder)) continue;
+                if (checkRequiredItems && !device.MeetsItemRequirements(user, addMessage: false)) continue;
 
                 selected = device;
             }
@@ -68,11 +93,26 @@ public sealed partial class NightVision
         return selected;
     }
 
+    private bool MeetsItemRequirements(Character user, bool addMessage)
+    {
+        foreach (var group in RequiredItems.Values)
+        {
+            foreach (var requirement in group)
+            {
+                if (requirement.IsOptional || requirement.CheckRequirements(user, Item)) continue;
+                if (addMessage && !requirement.Msg.IsNullOrEmpty())
+                    GUI.AddMessage(requirement.Msg, Microsoft.Xna.Framework.Color.Red);
+                return false;
+            }
+        }
+        return true;
+    }
+
     internal static void EndRound(GameSession session) => ResetClientState();
 
     internal static void ResetClientState()
     {
-        enabled = true;
+        mode = ToggleMode.NightAndThermal;
         lastToggleTime = double.NegativeInfinity;
         NightVisionRenderer.Reset();
     }

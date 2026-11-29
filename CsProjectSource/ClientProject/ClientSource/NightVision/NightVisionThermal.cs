@@ -10,27 +10,26 @@ internal sealed class NightVisionThermal : IDisposable
     private double nextRefresh;
     private int currentRefreshRate;
     private Character? observer;
-    private NightVision? source;
+    private ThermalSettings? source;
     private Point sceneSize;
     private Matrix maskCameraTransform;
     private RenderTarget2D? mask;
     private bool hasCoverage;
     internal RenderTarget2D? Mask => hasCoverage ? mask : null;
 
-    internal void Prepare(GraphicsDevice graphics, SpriteBatch batch, Camera cam, NightVision nv, int sceneWidth, int sceneHeight)
+    internal void Prepare(GraphicsDevice graphics, SpriteBatch batch, Camera cam, ThermalSettings settings, int sceneWidth, int sceneHeight)
     {
         var user = Character.Controlled;
         if (user == null) { Dispose(); return; }
         var size = new Point(sceneWidth, sceneHeight);
-        bool sceneChanged = observer != user || source != nv || sceneSize != size;
+        bool sceneChanged = observer != user || source != settings || sceneSize != size;
         double renderTime = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
-        int refreshRate = Math.Clamp(nv.ThermalRefreshRate, 1, 120);
-        if (!ShouldRefresh(renderTime, refreshRate, sceneChanged || (Mask is { IsDisposed: true }))) return;
+        if (!ShouldRefresh(renderTime, settings.RefreshRate, sceneChanged || (Mask is { IsDisposed: true }))) return;
 
         observer = user;
-        source = nv;
+        source = settings;
         sceneSize = size;
-        RefreshTargets(user, cam, nv, sceneWidth, sceneHeight);
+        RefreshTargets(user, cam, settings, sceneWidth, sceneHeight);
         hasCoverage = false;
         if (candidates.Count == 0) return;
 
@@ -58,7 +57,7 @@ internal sealed class NightVisionThermal : IDisposable
             graphics.SetRenderTarget(mask);
             graphics.Clear(Color.Transparent);
             batch.Begin(SpriteSortMode.Texture, samplerState: SamplerState.LinearClamp, transformMatrix: transform);
-            try { DrawMask(batch, cam, nv); }
+            try { DrawMask(batch, cam, settings); }
             finally { batch.End(); }
         }
         finally
@@ -98,18 +97,27 @@ internal sealed class NightVisionThermal : IDisposable
             Matrix.CreateScale(1f / sceneSize.X, 1f / sceneSize.Y, 1);
     }
 
-    private void RefreshTargets(Character user, Camera cam, NightVision nv, int sceneWidth, int sceneHeight)
+    private void RefreshTargets(Character user, Camera cam, ThermalSettings settings, int sceneWidth, int sceneHeight)
     {
         candidates.Clear();
-        int limit = Math.Clamp(nv.MaxThermalTargets, 0, 32);
+        if (settings.ForceDraw)
+        {
+            foreach (var target in Character.CharacterList)
+            {
+                if (IsEligible(target, settings)) candidates.Add((target, 0f));
+            }
+            return;
+        }
+
+        int limit = settings.MaxTargets;
         if (limit == 0) return;
 
         var userPosition = user.WorldPosition;
-        float rangeSquared = nv.ThermalRange * nv.ThermalRange;
+        float rangeSquared = settings.Range * settings.Range;
         const int margin = 200;
         foreach (var target in Character.CharacterList)
         {
-            if (target == user || !IsEligible(target, nv)) continue;
+            if (target == user || !IsEligible(target, settings)) continue;
             float distance = Vector2.DistanceSquared(userPosition, target.WorldPosition);
             if (distance > rangeSquared) continue;
             Vector2 screen = cam.WorldToScreen(target.WorldPosition);
@@ -120,21 +128,31 @@ internal sealed class NightVisionThermal : IDisposable
         if (candidates.Count > limit) candidates.RemoveRange(limit, candidates.Count - limit);
     }
 
-    private static bool IsEligible(Character target, NightVision nv) =>
-        target.Enabled && !target.Removed && !target.Params.HideInThermalGoggles &&
-        !target.InDetectable && (!target.IsDead || nv.ShowDead);
+    private static bool IsEligible(Character target, ThermalSettings settings)
+    {
+        if (target.Removed) return false;
+        if (settings.ForceDraw) return !target.IsDead;
+        return target.Enabled && !target.Params.HideInThermalGoggles &&
+               !target.InDetectable && (!target.IsDead || settings.ShowDead);
+    }
 
-    private void DrawMask(SpriteBatch batch, Camera cam, NightVision nv)
+    private void DrawMask(SpriteBatch batch, Camera cam, ThermalSettings settings)
     {
         foreach (var (target, _) in candidates)
         {
-            if (!IsEligible(target, nv)) continue;
-            var animation = target.AnimController;
+            if (!IsEligible(target, settings) || target.AnimController is not { } animation) continue;
+            bool drawDisabledBody = settings.ForceDraw && !target.Enabled;
             foreach (var limb in animation.Limbs)
             {
-                if (limb.IsSevered || !limb.body.Enabled || limb.ActiveSprite is not { } sprite) continue;
+                if (limb.IsSevered || limb.body is not { } body ||
+                    (!body.Enabled && !drawDisabledBody) || limb.ActiveSprite is not { } sprite) continue;
                 var inheritHiding = limb.Params.InheritHiding;
-                if (HidesBodySprite(limb) ||
+                if (!body.Enabled || (settings.ForceDraw && limb.Alpha <= 0f))
+                {
+                    // PhysicsBody.Draw skips disabled bodies. Draw their sprite without enabling physics.
+                    DrawForcedBody(batch, limb, sprite);
+                }
+                else if (HidesBodySprite(limb) ||
                     (inheritHiding != LimbType.None && animation.GetLimb(inheritHiding) is { } parent && HidesBodySprite(parent)))
                 {
                     // Preserve body coverage where the native wearable pass hides a limb.
@@ -145,6 +163,18 @@ internal sealed class NightVisionThermal : IDisposable
                 hasCoverage = true;
             }
         }
+    }
+
+    private static void DrawForcedBody(SpriteBatch batch, Limb limb, Sprite sprite)
+    {
+        var body = limb.body;
+        body.UpdateDrawPosition();
+        var position = body.DrawPosition;
+        var effects = body.Dir == 1f ? SpriteEffects.None : SpriteEffects.FlipHorizontally;
+        if (limb.Params.MirrorHorizontally) effects ^= SpriteEffects.FlipHorizontally;
+        if (limb.Params.MirrorVertically) effects |= SpriteEffects.FlipVertically;
+        sprite.Draw(batch, new Vector2(position.X, -position.Y), Color.White, sprite.Origin,
+            -body.DrawRotation, limb.Scale * limb.TextureScale, effects);
     }
 
     private static bool HidesBodySprite(Limb limb)

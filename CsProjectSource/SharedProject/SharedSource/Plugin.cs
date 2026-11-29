@@ -19,8 +19,7 @@ internal enum VceNetworkHeader
 {
     Trace = 0,
     Impact = 1,
-    AirburstAimDistance = 2,
-    GuidanceCursor = 3
+    AirburstAimDistance = 2
 }
 
 public partial class VCEPlugin : IBarotraumaPlugin
@@ -40,8 +39,6 @@ public partial class VCEPlugin : IBarotraumaPlugin
         typeof(SwitchableRangedWeapon), typeof(BackpackFedWeapon), typeof(TrajectoryCalculator),
         typeof(VirtualizedMagazine), typeof(VirtualizedMagazineFactory), typeof(VirtualizedMagazineLoader), typeof(VirtualizedProjectile), typeof(VirtualizedAmmoStorage),
         typeof(VCE_Airburst.AirburstProjectile), typeof(VCE_NightVision.NightVision),
-        typeof(VCE_Guidance.GuidedProjectile), typeof(VCE_Guidance.GuidanceDataLink),
-        typeof(VCE_Guidance.GuidanceThruster), typeof(VCE_Guidance.CentralFireControl),
         typeof(ActiveProtectionSystem), typeof(AmmoLoader)
     };
 
@@ -56,7 +53,6 @@ public partial class VCEPlugin : IBarotraumaPlugin
         VirtualShotNetwork.RegisterHandlers();
 #else
         VCE_Airburst.AirburstNetwork.RegisterHandler();
-        VCE_Guidance.GuidanceDataLink.RegisterHandler();
 #endif
         var ambient = new BooleanSetting("vce.nightvision.ambient".ToIdentifier(), true, TextManager.Get("vce.nightvision.ambient"))
         {
