@@ -94,7 +94,7 @@ public partial class VCEPlugin : IBarotraumaPlugin
         HookService.RegisterHook<PluginRoundEndedDelegate>(APSHooks.OnRoundEnded);
 #if CLIENT
         HookService.RegisterHook<PluginRoundEndedDelegate>(OwnerTraceHistory.Clear);
-        HookService.RegisterHook<PluginRoundEndedDelegate>(VCE_NightVision.NightVisionRenderer.EndRound);
+        HookService.RegisterHook<PluginRoundEndedDelegate>(VCE_NightVision.NightVision.EndRound);
 #endif
     }
 
@@ -104,8 +104,8 @@ public partial class VCEPlugin : IBarotraumaPlugin
         HookService.DeregisterHook<PluginRoundEndedDelegate>(APSHooks.OnRoundEnded);
 #if CLIENT
         HookService.DeregisterHook<PluginRoundEndedDelegate>(OwnerTraceHistory.Clear);
-        HookService.DeregisterHook<PluginRoundEndedDelegate>(VCE_NightVision.NightVisionRenderer.EndRound);
-        VCE_NightVision.NightVisionRenderer.Reset();
+        HookService.DeregisterHook<PluginRoundEndedDelegate>(VCE_NightVision.NightVision.EndRound);
+        VCE_NightVision.NightVision.ResetClientState();
 #endif
     }
 }

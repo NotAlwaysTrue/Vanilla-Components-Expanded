@@ -77,4 +77,6 @@
   <entityname.vcenightvisionlamp>VCE 测试舱灯</entityname.vcenightvisionlamp>
   <entitydescription.vcenightvisionlamp>可切换明暗，用于对比夜视效果。</entitydescription.vcenightvisionlamp>
   <vce.nightvision.ambient>允许夜视仪提高环境光</vce.nightvision.ambient>
+  <vce.nightvision.toggle>切换夜视仪</vce.nightvision.toggle>
+  <vce.nightvision.toggle.tooltip>佩戴夜视仪时按下此键，开启或关闭夜视效果。</vce.nightvision.toggle.tooltip>
 </infotexts>

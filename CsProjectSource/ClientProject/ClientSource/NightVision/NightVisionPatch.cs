@@ -7,8 +7,8 @@ namespace VCE_NightVision;
 [HarmonyPatch(typeof(GameScreen), nameof(GameScreen.DrawMap))]
 internal static class NightVisionMapPatch
 {
-    private static void Prefix(GameScreen __instance, GraphicsDevice graphics, SpriteBatch spriteBatch, double deltaTime)
-        => NightVisionRenderer.Prepare(__instance, graphics, spriteBatch, deltaTime);
+    private static void Prefix(GameScreen __instance, GraphicsDevice graphics, double deltaTime)
+        => NightVisionRenderer.Prepare(__instance, graphics, deltaTime);
 
     private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {

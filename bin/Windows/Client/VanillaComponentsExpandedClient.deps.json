@@ -8,8 +8,8 @@
     ".NETCoreApp,Version=v8.0": {
       "VanillaComponentsExpandedClient/1.0.0": {
         "dependencies": {
-          "Barotrauma.ReferenceAssemblies.Libraries": "1.15.24",
-          "Barotrauma.ReferenceAssemblies.Vanilla.Publicized": "1.15.24",
+          "Barotrauma.ReferenceAssemblies.Libraries": "1.15.33.2",
+          "Barotrauma.ReferenceAssemblies.Vanilla.Publicized": "1.15.33.2",
           "HarmonyX": "2.16.0",
           "System.Collections.Immutable": "9.0.0"
         },
@@ -17,8 +17,8 @@
           "VanillaComponentsExpandedClient.dll": {}
         }
       },
-      "Barotrauma.ReferenceAssemblies.Libraries/1.15.24": {},
-      "Barotrauma.ReferenceAssemblies.Vanilla.Publicized/1.15.24": {},
+      "Barotrauma.ReferenceAssemblies.Libraries/1.15.33.2": {},
+      "Barotrauma.ReferenceAssemblies.Vanilla.Publicized/1.15.33.2": {},
       "HarmonyX/2.16.0": {
         "dependencies": {
           "MonoMod.RuntimeDetour": "25.3.3",
@@ -135,19 +135,19 @@
       "serviceable": false,
       "sha512": ""
     },
-    "Barotrauma.ReferenceAssemblies.Libraries/1.15.24": {
+    "Barotrauma.ReferenceAssemblies.Libraries/1.15.33.2": {
       "type": "package",
       "serviceable": true,
-      "sha512": "sha512-DRyvOTwSmTmWMmWsgCKwNSMqpLQIbN4/ZnnkL/hEnOJ7phponQPD2QaEeNYwW2PiyJVJHlA8PDwfotHKK7sJHw==",
-      "path": "barotrauma.referenceassemblies.libraries/1.15.24",
-      "hashPath": "barotrauma.referenceassemblies.libraries.1.15.24.nupkg.sha512"
+      "sha512": "sha512-NR16tgfpkXlKCr9WdhySmwCQmF44y7g9VhP3P9Q32P1gaMnYHHd8V7hxosp91VpGCZu1Zgn2mb3aW6V+1N3EUA==",
+      "path": "barotrauma.referenceassemblies.libraries/1.15.33.2",
+      "hashPath": "barotrauma.referenceassemblies.libraries.1.15.33.2.nupkg.sha512"
     },
-    "Barotrauma.ReferenceAssemblies.Vanilla.Publicized/1.15.24": {
+    "Barotrauma.ReferenceAssemblies.Vanilla.Publicized/1.15.33.2": {
       "type": "package",
       "serviceable": true,
-      "sha512": "sha512-fk5E6pVxARg+/YBTYM4I3oHewGs/UmtmTmjdrYdsRxaJ0jyjJ7i5yYjYqB3vG4C3EuAZhSUvjbq0gLQDpFoVtw==",
-      "path": "barotrauma.referenceassemblies.vanilla.publicized/1.15.24",
-      "hashPath": "barotrauma.referenceassemblies.vanilla.publicized.1.15.24.nupkg.sha512"
+      "sha512": "sha512-1HegsnrPVI23g7y2bZCcDkfr3KuqXONaSuBuBZc9HujHDTwrKg6VuLfZnvgUrLb7JFnCddG6p7MaE/lrF1CkMw==",
+      "path": "barotrauma.referenceassemblies.vanilla.publicized/1.15.33.2",
+      "hashPath": "barotrauma.referenceassemblies.vanilla.publicized.1.15.33.2.nupkg.sha512"
     },
     "HarmonyX/2.16.0": {
       "type": "package",

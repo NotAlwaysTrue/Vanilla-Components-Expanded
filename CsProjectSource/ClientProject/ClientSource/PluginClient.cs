@@ -8,10 +8,12 @@ public partial class VCEPlugin
 {
     private static VCEKeySetting switchkeysetting;
     private static VCEKeySetting firemodekeysetting;
-    private static IntSetting caculatorstep = null!;
+    private static IntSetting caculatorstep;
+    private static VCEKeySetting? nightVisionToggleSetting;
     public static KeyOrMouse SRW_SwitchKey => switchkeysetting.KeyValue;
     public static KeyOrMouse SRW_FireModeSwitchKey => firemodekeysetting.KeyValue;
     public static int SRW_CaculatorStepPerSecond => caculatorstep.Value;
+    internal static KeyOrMouse NightVisionToggleKey => nightVisionToggleSetting.KeyValue;
     public partial void InitProjectSpecific()
     {
         SettingsService.RegisterSetting(new VCEKeySetting($"SRW_SwitchKey".ToIdentifier(), Keys.F.ToString(), label: TextManager.Get("SRW.SwitchKey").Fallback("SRW Switch Key"))
@@ -39,5 +41,14 @@ public partial class VCEPlugin
         switchkeysetting = SettingsService.RetrieveSetting<VCEKeySetting>($"SRW_SwitchKey".ToIdentifier());
         firemodekeysetting = SettingsService.RetrieveSetting<VCEKeySetting>($"SRW_FireModeSwitchKey".ToIdentifier());
         caculatorstep = SettingsService.RetrieveSetting<IntSetting>($"SRW_CaculatorStepPerSecond".ToIdentifier())!;
+
+        var nightVisionToggle = new VCEKeySetting("vce.nightvision.toggle".ToIdentifier(), Keys.K.ToString(),
+            TextManager.Get("vce.nightvision.toggle"))
+        {
+            ShowInUI = true,
+            ToolTip = TextManager.Get("vce.nightvision.toggle.tooltip")
+        };
+        SettingsService.RegisterSetting(nightVisionToggle);
+        nightVisionToggleSetting = nightVisionToggle;
     }
 }

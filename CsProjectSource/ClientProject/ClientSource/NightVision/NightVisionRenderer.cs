@@ -1,38 +1,59 @@
 using Microsoft.Xna.Framework.Graphics;
+using VanillaComponentsExpanded;
 
 namespace VCE_NightVision;
 
 internal static class NightVisionRenderer
 {
-    private readonly record struct Settings(float Gain, float Lift, float Gamma, Color Tint, float Noise,
-        float Scanline, float Vignette, float Lens, float Bloom, float FadeTime, float Ambient,
-        ThermalDisplay Mode, Color LineColor, float ThermalStrength)
+    private const float MeterRadius = 50f;
+
+    private readonly record struct Settings(Color PhosphorColor, float Noise, float GrainSize,
+        float Scanline, float ScanlineWidth, float Vignette, float Lens, float FadeTime, float Ambient,
+        ThermalDisplay Mode, Color LineColor, float ThermalStrength, float LineThickness)
     {
-        internal Settings(NightVision nv) : this(nv.Gain, nv.Lift, nv.Gamma, nv.WhiteHot ? Color.White : nv.Tint,
-            nv.Noise, nv.Scanline, nv.Vignette, nv.Lens, nv.Bloom, nv.FadeTime, nv.AmbientBoost, nv.ThermalMode,
-            nv.ThermalLineColor, nv.ThermalStrength * nv.ThermalBlend * nv.ThermalLineColor.A / 255f) { }
+        internal Settings(NightVision nv) : this(nv.Color,
+            nv.Noise, ClampWidth(nv.GrainSize, 1f, 16f, 1f), nv.Scanline, ClampWidth(nv.ScanlineWidth, 0.5f, 12f, 1f),
+            nv.Vignette, nv.Lens, nv.FadeTime, nv.AmbientBoost, nv.ThermalMode,
+            nv.ThermalLineColor, nv.ThermalStrength * nv.ThermalBlend * nv.ThermalLineColor.A / 255f,
+            ClampWidth(nv.ThermalLineThickness, 1f, 12f, 2f)) { }
+
+        internal bool DrawThermal => ThermalStrength > 0 && Mode is ThermalDisplay.Edge or ThermalDisplay.Full;
+
+        private static float ClampWidth(float value, float min, float max, float defaultValue) =>
+            float.IsFinite(value) ? Math.Clamp(value, min, max) : defaultValue;
     }
 
     private static readonly NightVisionThermal thermal = new();
     private static GraphicsDevice? device;
     private static Effect? effect;
     private static BlendState? lightFloorBlend;
+    private static RenderTarget2D? exposure;
+    private static RenderTarget2D? exposureBuffer;
+    private static bool hasExposure;
+    private static float frameTime;
     private static bool fallback;
+    private static NightVision? activeDevice;
     private static Settings settings;
     private static float blend;
-    private static bool hadThermal;
 
-    internal static void Prepare(GameScreen screen, GraphicsDevice graphics, SpriteBatch batch, double dt)
+    internal static void Prepare(GameScreen screen, GraphicsDevice graphics, double dt)
     {
-        var nv = NightVision.ForControlledCharacter();
+        var nv = activeDevice = NightVision.ForControlledCharacter();
         if (nv == null && blend == 0) return;
+        frameTime = Math.Clamp((float)dt, 0f, 0.25f);
         if (nv != null) settings = new(nv);
         float step = settings.FadeTime > 0 ? (float)dt / settings.FadeTime : 1;
         blend = Math.Clamp(blend + (nv == null ? -step : step), 0, 1);
-        if (blend == 0) { thermal.Dispose(); return; }
+        if (blend == 0)
+        {
+            thermal.Dispose();
+            hasExposure = false;
+            return;
+        }
         if (graphics != device || effect == null || effect.IsDisposed)
         {
             thermal.Dispose();
+            ReleaseExposure();
             effect?.Dispose();
             lightFloorBlend?.Dispose();
             lightFloorBlend = new BlendState
@@ -58,15 +79,12 @@ internal static class NightVisionRenderer
                 fallback = true;
             }
         }
-        bool useThermal = settings.Mode != ThermalDisplay.Off && settings.ThermalStrength > 0;
-        if (useThermal && nv != null) thermal.Prepare(graphics, batch, screen.Cam, nv, fallback);
-        else if (!useThermal && hadThermal) thermal.Dispose();
-        hadThermal = useThermal;
+        if (fallback || !settings.DrawThermal) thermal.Dispose();
     }
 
     internal static void ApplyLightFloor(SpriteBatch batch)
     {
-        if (blend <= 0 || settings.Ambient <= 0 || !VanillaComponentsExpanded.VCEPlugin.NightVisionAmbient.Value) return;
+        if (blend <= 0 || settings.Ambient <= 0 || !VCEPlugin.NightVisionAmbient.Value) return;
 
         float floor = Math.Clamp(settings.Ambient * blend, 0, 1);
         var area = batch.GraphicsDevice.Viewport.Bounds;
@@ -82,31 +100,40 @@ internal static class NightVisionRenderer
         var graphics = batch.GraphicsDevice;
         var viewport = graphics.Viewport;
         var view = new Rectangle(0, 0, scene.Width, scene.Height);
+        if (!fallback && settings.DrawThermal && activeDevice is { } nv)
+        {
+            thermal.Prepare(graphics, batch, screen.Cam, nv, scene.Width, scene.Height);
+        }
         var parameters = effect.Parameters;
         if (fallback)
         {
-            var color = parameters["monoColor"];
-            if (color?.ColumnCount == 4) color.SetValue(settings.Tint.ToVector4());
-            else if (color?.ColumnCount == 3) color.SetValue(settings.Tint.ToVector3());
+            // The stock shader takes luminance weights.
+            parameters["monoColor"]?.SetValue(new Vector3(0.299f, 0.587f, 0.114f) * 1.5f);
         }
         else
         {
             parameters["Pixel"].SetValue(new Vector2(1f / scene.Width, 1f / scene.Height));
-            parameters["Clock"].SetValue((float)(Timing.TotalTimeUnpaused % 60));
-            parameters["Gain"].SetValue(settings.Gain);
-            parameters["Lift"].SetValue(settings.Lift);
-            parameters["Gamma"].SetValue(Math.Max(0.01f, settings.Gamma));
-            parameters["Tint"].SetValue(settings.Tint.ToVector3());
+            parameters["GrainSeed"].SetValue(GrainSeed(Timing.TotalTimeUnpaused));
+            parameters["PhosphorColor"].SetValue(settings.PhosphorColor.ToVector3());
             parameters["Noise"].SetValue(settings.Noise);
+            parameters["GrainSize"].SetValue(settings.GrainSize);
             parameters["Scanline"].SetValue(settings.Scanline);
+            parameters["ScanlineWidth"].SetValue(settings.ScanlineWidth);
             parameters["Vignette"].SetValue(settings.Vignette);
             parameters["Lens"].SetValue(settings.Lens);
-            parameters["Bloom"].SetValue(settings.Bloom);
             parameters["Blend"].SetValue(blend);
-            parameters["LineTint"].SetValue(settings.LineColor.ToVector3());
-            parameters["Thermal"].SetValue(thermal.Mask != null ? settings.ThermalStrength : 0);
-            parameters["Edge"].SetValue(settings.Mode == ThermalDisplay.Edge ? 1f : 0f);
-            parameters["ThermalMask"].SetValue(thermal.Mask);
+            parameters["LineColor"].SetValue(settings.LineColor.ToVector3());
+            var mask = thermal.Mask;
+            parameters["Thermal"].SetValue(mask != null ? settings.ThermalStrength : 0);
+            parameters["ThermalMask"].SetValue(mask);
+            if (mask != null)
+            {
+                var uv = thermal.GetMaskUvTransform(screen.Cam.Transform);
+                parameters["ThermalUvX"].SetValue(new Vector3(uv.M11, uv.M21, uv.M41));
+                parameters["ThermalUvY"].SetValue(new Vector3(uv.M12, uv.M22, uv.M42));
+                parameters["ThermalLineThickness"].SetValue(settings.LineThickness);
+                parameters["ThermalFill"].SetValue(settings.Mode == ThermalDisplay.Full ? 1f : 0f);
+            }
         }
 
         var scissor = graphics.ScissorRectangle;
@@ -115,8 +142,12 @@ internal static class NightVisionRenderer
         var oldRasterizer = graphics.RasterizerState;
         var sampler = graphics.SamplerStates[0];
         var maskSampler = graphics.SamplerStates[1];
+        var exposureSampler = graphics.SamplerStates[2];
+        var exposureTexture = graphics.Textures[2];
         try
         {
+            if (!fallback) MeasureExposure(graphics, batch, scene, effect, PlayerInput.LatestMousePosition, screen.Cam.Transform);
+
             // DrawMap has finished using this full-size intermediate and is about to present the world.
             graphics.SetRenderTarget(screen.renderTarget);
             batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.LinearClamp, null, null, effect);
@@ -128,12 +159,6 @@ internal static class NightVisionRenderer
                 try { batch.Draw(scene, view, Color.White * (1 - blend)); }
                 finally { batch.End(); }
             }
-            if (hadThermal && (settings.Mode == ThermalDisplay.FusedOutline || fallback))
-            {
-                batch.Begin(blendState: BlendState.Additive);
-                try { thermal.Draw(batch, screen.Cam, new Color(settings.LineColor, Math.Clamp(settings.ThermalStrength * blend, 0, 1))); }
-                finally { batch.End(); }
-            }
         }
         finally
         {
@@ -142,6 +167,8 @@ internal static class NightVisionRenderer
             graphics.Textures[1] = null;
             graphics.SamplerStates[0] = sampler;
             graphics.SamplerStates[1] = maskSampler;
+            graphics.SamplerStates[2] = exposureSampler;
+            graphics.Textures[2] = exposureTexture;
             graphics.BlendState = oldBlend;
             graphics.DepthStencilState = oldDepth;
             graphics.RasterizerState = oldRasterizer;
@@ -150,17 +177,62 @@ internal static class NightVisionRenderer
         return screen.renderTarget;
     }
 
-    internal static void EndRound(GameSession session) => Reset();
+    private static void MeasureExposure(GraphicsDevice graphics, SpriteBatch batch, Texture2D scene, Effect shader,
+        Vector2 mousePosition, Matrix cameraTransform)
+    {
+        if (exposure is { IsDisposed: true } || exposureBuffer is { IsDisposed: true }) ReleaseExposure();
+        exposure ??= new RenderTarget2D(graphics, 1, 1);
+        exposureBuffer ??= new RenderTarget2D(graphics, 1, 1);
+        var sceneSize = new Vector2(scene.Width, scene.Height);
+        var meterUv = (mousePosition + new Vector2(0.5f)) / sceneSize;
+        float radiusPixels = MeterRadius * new Vector2(cameraTransform.M11, cameraTransform.M12).Length();
+        shader.Parameters["MeterUv"].SetValue(Vector2.Clamp(meterUv, Vector2.Zero, Vector2.One));
+        shader.Parameters["MeterRadiusUv"].SetValue(new Vector2(radiusPixels) / sceneSize);
+        shader.Parameters["ExposureTexture"].SetValue(hasExposure ? exposure : scene);
+        shader.Parameters["ExposureDeltaTime"].SetValue(hasExposure ? frameTime : -1f);
+        shader.CurrentTechnique = shader.Techniques["MeasureExposure"];
+        graphics.SetRenderTarget(exposureBuffer);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.LinearClamp, effect: shader);
+        try { batch.Draw(scene, new Rectangle(0, 0, 1, 1), Color.White); }
+        finally { batch.End(); }
+
+        (exposure, exposureBuffer) = (exposureBuffer, exposure);
+        hasExposure = true;
+        shader.Parameters["ExposureTexture"].SetValue(exposure);
+        shader.CurrentTechnique = shader.Techniques["NightVision"];
+    }
+
+    private static Vector3 GrainSeed(double time)
+    {
+        // Mix the whole simulation tick before converting it to normalized shader inputs.
+        unchecked
+        {
+            uint tick = (uint)(long)Math.Round(time / Timing.Step);
+            uint state = tick * 747796405u + 2891336453u;
+            uint word = ((state >> (int)((state >> 28) + 4)) ^ state) * 277803737u;
+            uint hash = (word >> 22) ^ word;
+            return new Vector3((hash & 1023) / 1024f, ((hash >> 10) & 2047) / 2048f, (hash >> 21) / 2048f);
+        }
+    }
+
+    private static void ReleaseExposure()
+    {
+        exposure?.Dispose();
+        exposureBuffer?.Dispose();
+        exposure = exposureBuffer = null;
+        hasExposure = false;
+    }
+
     internal static void Reset()
     {
-        NightVision.ClearWearers();
+        activeDevice = null;
         effect?.Dispose();
         effect = null;
         lightFloorBlend?.Dispose();
         lightFloorBlend = null;
         device = null;
         thermal.Dispose();
+        ReleaseExposure();
         blend = 0;
-        hadThermal = false;
     }
 }

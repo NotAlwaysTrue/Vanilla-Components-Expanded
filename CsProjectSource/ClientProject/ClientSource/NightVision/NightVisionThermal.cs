@@ -1,81 +1,64 @@
-using FarseerPhysics;
+using System.Diagnostics;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace VCE_NightVision;
 
 internal sealed class NightVisionThermal : IDisposable
 {
-    private readonly record struct Outline(Vector2 Center, Vector2 Size, float Angle);
-    private readonly List<Outline> outlines = new();
+    private const int MaxMaskDimension = 1920;
     private readonly List<(Character Target, float Distance)> candidates = new();
     private double nextRefresh;
-    private ushort? observer;
-    private Texture2D? pixel;
-    internal RenderTarget2D? Mask { get; private set; }
+    private int currentRefreshRate;
+    private Character? observer;
+    private NightVision? source;
+    private Point sceneSize;
+    private Matrix maskCameraTransform;
+    private RenderTarget2D? mask;
+    private bool hasCoverage;
+    internal RenderTarget2D? Mask => hasCoverage ? mask : null;
 
-    internal void Prepare(GraphicsDevice graphics, SpriteBatch batch, Camera cam, NightVision nv, bool fallback)
+    internal void Prepare(GraphicsDevice graphics, SpriteBatch batch, Camera cam, NightVision nv, int sceneWidth, int sceneHeight)
     {
         var user = Character.Controlled;
-        if (user == null || nv.ThermalMode == ThermalDisplay.Off) { Dispose(); return; }
-        double now = Timing.TotalTimeUnpaused;
-        if (now >= nextRefresh || observer != user.ID)
-        {
-            observer = user.ID;
-            nextRefresh = now + 1 / Math.Clamp(nv.ThermalUpdateHz, 1f, 60f);
-            outlines.Clear();
-            int limit = Math.Clamp(nv.MaxThermalTargets, 0, 32);
-            foreach (var target in Character.CharacterList)
-            {
-                if (target == user || !target.Enabled || target.Removed || target.Params.HideInThermalGoggles ||
-                    target.InDetectable || (target.IsDead && !nv.ShowDead)) continue;
-                float distance = Vector2.DistanceSquared(user.WorldPosition, target.WorldPosition);
-                if (distance > nv.ThermalRange * nv.ThermalRange) continue;
-                Vector2 screen = cam.WorldToScreen(target.WorldPosition);
-                var viewport = graphics.Viewport;
-                const int margin = 200;
-                if (screen.X < -margin || screen.Y < -margin || screen.X > viewport.Width + margin || screen.Y > viewport.Height + margin) continue;
-                candidates.Add((target, distance));
-            }
-            candidates.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
-            for (int i = 0; i < Math.Min(limit, candidates.Count); i++)
-            {
-                var target = candidates[i].Target;
-                var anim = target.AnimController;
-                foreach (var limb in anim.Limbs)
-                {
-                    if (limb.Hidden || limb.IsSevered) continue;
-                    if (!target.IsHuman && limb != anim.MainLimb && limb.Mass < 0.5f) continue;
-                    outlines.Add(new(limb.WorldPosition, ConvertUnits.ToDisplayUnits(limb.body.GetSize()), -limb.body.Rotation));
-                }
-            }
-            candidates.Clear();
-        }
-        if (fallback || nv.ThermalMode == ThermalDisplay.FusedOutline) { ReleaseMask(); return; }
+        if (user == null) { Dispose(); return; }
+        var size = new Point(sceneWidth, sceneHeight);
+        bool sceneChanged = observer != user || source != nv || sceneSize != size;
+        double renderTime = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+        int refreshRate = Math.Clamp(nv.ThermalRefreshRate, 1, 120);
+        if (!ShouldRefresh(renderTime, refreshRate, sceneChanged || (Mask is { IsDisposed: true }))) return;
+
+        observer = user;
+        source = nv;
+        sceneSize = size;
+        RefreshTargets(user, cam, nv, sceneWidth, sceneHeight);
+        hasCoverage = false;
+        if (candidates.Count == 0) return;
 
         var view = graphics.Viewport;
-        int width = Math.Max(1, view.Width / 4), height = Math.Max(1, view.Height / 4);
-        if (Mask == null || Mask.Width != width || Mask.Height != height)
+        float scale = Math.Min(0.5f, (float)MaxMaskDimension / Math.Max(sceneWidth, sceneHeight));
+        int width = Math.Max(1, (int)MathF.Ceiling(sceneWidth * scale));
+        int height = Math.Max(1, (int)MathF.Ceiling(sceneHeight * scale));
+        if (mask == null || mask.IsDisposed || mask.Width != width || mask.Height != height)
         {
-            ReleaseMask();
-            Mask = new RenderTarget2D(graphics, width, height);
+            mask?.Dispose();
+            mask = new RenderTarget2D(graphics, width, height);
         }
-        if (pixel == null)
-        {
-            pixel = new Texture2D(graphics, 1, 1);
-            pixel.SetData(new[] { Color.White });
-        }
+        maskCameraTransform = cam.Transform;
+        var transform = maskCameraTransform * Matrix.CreateScale((float)width / sceneWidth, (float)height / sceneHeight, 1);
         var previous = graphics.GetRenderTargets();
         var scissor = graphics.ScissorRectangle;
         var blend = graphics.BlendState;
         var depth = graphics.DepthStencilState;
         var rasterizer = graphics.RasterizerState;
-        var sampler = graphics.SamplerStates[0];
+        // Native tint and wearable clipping effects can bind up to three textures.
+        var samplers = (graphics.SamplerStates[0], graphics.SamplerStates[1], graphics.SamplerStates[2]);
+        var textures = (graphics.Textures[0], graphics.Textures[1], graphics.Textures[2]);
         try
         {
-            graphics.SetRenderTarget(Mask);
-            graphics.Clear(Color.Black);
-            batch.Begin();
-            try { Draw(batch, cam, Color.White, (float)width / view.Width, nv.ThermalMode == ThermalDisplay.Edge); }
+            graphics.SetRenderTarget(mask);
+            graphics.Clear(Color.Transparent);
+            batch.Begin(SpriteSortMode.Texture, samplerState: SamplerState.LinearClamp, transformMatrix: transform);
+            try { DrawMask(batch, cam, nv); }
             finally { batch.End(); }
         }
         finally
@@ -85,38 +68,109 @@ internal sealed class NightVisionThermal : IDisposable
             graphics.BlendState = blend;
             graphics.DepthStencilState = depth;
             graphics.RasterizerState = rasterizer;
-            graphics.SamplerStates[0] = sampler;
+            (graphics.SamplerStates[0], graphics.SamplerStates[1], graphics.SamplerStates[2]) = samplers;
+            (graphics.Textures[0], graphics.Textures[1], graphics.Textures[2]) = textures;
             graphics.ScissorRectangle = scissor;
         }
     }
 
-    internal void Draw(SpriteBatch batch, Camera cam, Color color, float scale = 1, bool filled = false)
+    private bool ShouldRefresh(double renderTime, int refreshRate, bool force)
     {
-        foreach (var limb in outlines)
+        if (force || currentRefreshRate != refreshRate)
         {
-            Vector2 center = cam.WorldToScreen(limb.Center) * scale;
-            Vector2 size = limb.Size * (cam.Zoom * scale);
-            if (filled)
-                batch.Draw(pixel, center, null, color, limb.Angle, new Vector2(0.5f), size, SpriteEffects.None, 0);
-            else
-                GUI.DrawRectangle(batch, center, size.X, size.Y, limb.Angle, color, thickness: Math.Max(1, 2 * scale));
+            currentRefreshRate = refreshRate;
+            nextRefresh = renderTime;
+        }
+        if (renderTime < nextRefresh) return false;
+
+        // Advance on the original cadence and drop intervals missed between render frames.
+        double intervals = Math.Floor((renderTime - nextRefresh) * refreshRate) + 1;
+        nextRefresh += intervals / refreshRate;
+        return true;
+    }
+
+    internal Matrix GetMaskUvTransform(Matrix cameraTransform)
+    {
+        if (cameraTransform == maskCameraTransform) return Matrix.Identity;
+
+        // Convert current scene UVs to the camera projection used when the cached mask was drawn.
+        return Matrix.CreateScale(sceneSize.X, sceneSize.Y, 1) * Matrix.Invert(cameraTransform) * maskCameraTransform *
+            Matrix.CreateScale(1f / sceneSize.X, 1f / sceneSize.Y, 1);
+    }
+
+    private void RefreshTargets(Character user, Camera cam, NightVision nv, int sceneWidth, int sceneHeight)
+    {
+        candidates.Clear();
+        int limit = Math.Clamp(nv.MaxThermalTargets, 0, 32);
+        if (limit == 0) return;
+
+        var userPosition = user.WorldPosition;
+        float rangeSquared = nv.ThermalRange * nv.ThermalRange;
+        const int margin = 200;
+        foreach (var target in Character.CharacterList)
+        {
+            if (target == user || !IsEligible(target, nv)) continue;
+            float distance = Vector2.DistanceSquared(userPosition, target.WorldPosition);
+            if (distance > rangeSquared) continue;
+            Vector2 screen = cam.WorldToScreen(target.WorldPosition);
+            if (screen.X < -margin || screen.Y < -margin || screen.X > sceneWidth + margin || screen.Y > sceneHeight + margin) continue;
+            candidates.Add((target, distance));
+        }
+        candidates.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
+        if (candidates.Count > limit) candidates.RemoveRange(limit, candidates.Count - limit);
+    }
+
+    private static bool IsEligible(Character target, NightVision nv) =>
+        target.Enabled && !target.Removed && !target.Params.HideInThermalGoggles &&
+        !target.InDetectable && (!target.IsDead || nv.ShowDead);
+
+    private void DrawMask(SpriteBatch batch, Camera cam, NightVision nv)
+    {
+        foreach (var (target, _) in candidates)
+        {
+            if (!IsEligible(target, nv)) continue;
+            var animation = target.AnimController;
+            foreach (var limb in animation.Limbs)
+            {
+                if (limb.IsSevered || !limb.body.Enabled || limb.ActiveSprite is not { } sprite) continue;
+                var inheritHiding = limb.Params.InheritHiding;
+                if (HidesBodySprite(limb) ||
+                    (inheritHiding != LimbType.None && animation.GetLimb(inheritHiding) is { } parent && HidesBodySprite(parent)))
+                {
+                    // Preserve body coverage where the native wearable pass hides a limb.
+                    limb.body.Draw(batch, sprite, Color.White, scale: limb.Scale * limb.TextureScale,
+                        mirrorX: limb.Params.MirrorHorizontally, mirrorY: limb.Params.MirrorVertically);
+                }
+                limb.Draw(batch, cam, Color.White, disableDeformations: true);
+                hasCoverage = true;
+            }
         }
     }
 
-    private void ReleaseMask()
+    private static bool HidesBodySprite(Limb limb)
     {
-        Mask?.Dispose();
-        Mask = null;
+        if (limb.Hidden) return true;
+        foreach (var wearable in limb.OtherWearables)
+        {
+            if (wearable.HideLimb) return true;
+        }
+        foreach (var wearable in limb.WearingItems)
+        {
+            if (wearable.IsActive && wearable.HideLimb) return true;
+        }
+        return false;
     }
 
     public void Dispose()
     {
-        ReleaseMask();
-        pixel?.Dispose();
-        pixel = null;
-        outlines.Clear();
+        mask?.Dispose();
+        mask = null;
+        hasCoverage = false;
         candidates.Clear();
         observer = null;
+        source = null;
+        sceneSize = default;
         nextRefresh = 0;
+        currentRefreshRate = 0;
     }
 }
