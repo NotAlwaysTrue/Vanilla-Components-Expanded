@@ -4,7 +4,6 @@
   <entitydescription.vceluacomponent>Using Lua script for embedded programming.</entitydescription.vceluacomponent>
   <entityname.vceammoloader>Universal Ammo Loader</entityname.vceammoloader>
   <entitydescription.vceammoloader>Stores ammunition packages and loads magazines in the selected firing order.</entitydescription.vceammoloader>
-
   <vce.ammoloader.plan>Sequence</vce.ammoloader.plan>
   <vce.ammoloader.loadpreset>Load preset</vce.ammoloader.loadpreset>
   <vce.ammoloader.delete>x</vce.ammoloader.delete>
@@ -71,4 +70,16 @@
   <vce.ammoloader.upload>Upload</vce.ammoloader.upload>
   <vce.ammoloader.uploadhint>Send this local preset to the preset list</vce.ammoloader.uploadhint>
   <vce.ammoloader.localpreset>Local preset | not in the list yet</vce.ammoloader.localpreset>
+  <entityname.vcenightvisiontest>VCE Test Night Vision Goggles</entityname.vcenightvisiontest>
+  <entitydescription.vcenightvisiontest>Wear to enable night vision.</entitydescription.vcenightvisiontest>
+  <entityname.vcenightvisionlamp>VCE Test Room Light</entityname.vcenightvisionlamp>
+  <entitydescription.vcenightvisionlamp>Switchable room light for comparing night vision in light and darkness.</entitydescription.vcenightvisionlamp>
+  <vce.nightvision.ambient>Allow night vision to raise ambient light</vce.nightvision.ambient>
+  <vce.nightvision.toggle>Toggle Night Vision</vce.nightvision.toggle>
+  <vce.nightvision.toggle.tooltip>Press while wearing goggles to cycle through night vision with thermal imaging, night vision only, and off.</vce.nightvision.toggle.tooltip>
+  <vce.nightvision.samplepoint>Night Vision Sampling Point</vce.nightvision.samplepoint>
+  <vce.nightvision.samplepoint.tooltip>Choose the center of the automatic exposure sampling area.</vce.nightvision.samplepoint.tooltip>
+  <vce.nightvision.samplepoint.cursor>Cursor</vce.nightvision.samplepoint.cursor>
+  <vce.nightvision.samplepoint.character>Character</vce.nightvision.samplepoint.character>
+  <vce.nightvision.targetbrightness>Night Vision Target Brightness (-1 for Default)</vce.nightvision.targetbrightness>
 </infotexts>

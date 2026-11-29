@@ -44,7 +44,7 @@ namespace VCE_SRW
         [InGameEditable, Serialize(true, IsPropertySaveable.Yes, alwaysUseInstanceValues: true)]
         public bool TriggerOnUseOnContainer { get; set; }
 
-        public BackpackFedWeapon(Item item, ContentXElement element) : base(item, element) 
+        public BackpackFedWeapon(Item item, ContentXElement element) : base(item, element)
         {
             allowedBackPackTags = element.GetAttributeIdentifierArray(nameof(allowedBackPackTags), Array.Empty<Identifier>()).ToList();
             allowedProjectileTags = element.GetAttributeIdentifierArray(nameof(allowedProjectileTags), Array.Empty<Identifier>()).ToList();

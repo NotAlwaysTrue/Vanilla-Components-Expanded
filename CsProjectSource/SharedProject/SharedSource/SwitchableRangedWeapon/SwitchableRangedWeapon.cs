@@ -322,7 +322,7 @@ namespace VCE_SRW
                 }
                 else if (slotItem?.ownInventory != null)
                 {
-                    foreach(var item in slotItem.ownInventory.GetAllItems(false))
+                    foreach (var item in slotItem.ownInventory.GetAllItems(false))
                     {
                         if (item?.GetComponent<Projectile>() != null && item.Container != null)
                         {

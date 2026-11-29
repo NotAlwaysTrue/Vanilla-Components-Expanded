@@ -1,37 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Items>
   <Item name="" identifier="T_assaultriflemagazine" maxstacksize="8" maxstacksizecharacterinventory="2" scale="0.5" category="Weapon" allowasextracargo="true" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,assaultrifleammo,handheldammo,vcevirtualmagazine" impactsoundtag="impact_metal_light" health="30">
-    <PreferredContainer primary="assaultrifle" minamount="1" maxamount="1" spawnprobability="1"/>
-    <PreferredContainer primary="armcab" secondary="secarmcab"/>
+    <PreferredContainer primary="assaultrifle" minamount="1" maxamount="1" spawnprobability="1" />
+    <PreferredContainer primary="armcab" secondary="secarmcab" />
     <InventoryIcon texture="Content/Items/JobGear/TalentGear.png" sourcerect="476,3,36,48" origin="0.5,0.5" />
     <Sprite texture="Content/Items/JobGear/TalentGear.png" sourcerect="476,3,36,48" depth="0.55" origin="0.5,0.5" />
     <Body width="28" height="40" density="25" />
-    <VirtualizedMagazine AllowedAmmoTags="smallitem"/>
-    <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"/>
+    <VirtualizedMagazine AllowedAmmoTags="smallitem" />
+    <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect" />
   </Item>
-
   <Item name="" identifier="T_assaultriflemagazineFactory" maxstacksize="8" maxstacksizecharacterinventory="2" scale="0.5" category="Weapon" allowasextracargo="true" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,assaultrifleammo,handheldammo" impactsoundtag="impact_metal_light" health="4">
-    <PreferredContainer primary="assaultrifle" minamount="1" maxamount="1" spawnprobability="1"/>
-    <PreferredContainer primary="armcab" secondary="secarmcab"/>
+    <PreferredContainer primary="assaultrifle" minamount="1" maxamount="1" spawnprobability="1" />
+    <PreferredContainer primary="armcab" secondary="secarmcab" />
     <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="960,960,64,64" />
     <Sprite texture="Content/Items/Weapons/weapons_new.png" depth="0.54" sourcerect="146,157,21,44" origin="0.5,0.5" />
     <Body width="28" height="40" density="25" />
     <VirtualizedMagazineFactory>
-      <magazinedata MagazineID="T_assaultriflemagazine" MagazinePrefabID="TEST" amount="2"/>
+      <magazinedata MagazineID="T_assaultriflemagazine" MagazinePrefabID="TEST" amount="2" />
     </VirtualizedMagazineFactory>
-    <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"/>
+    <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect" />
   </Item>
-
   <Item name="" identifier="T_assaultriflemagazineAmmoBox" maxstacksize="8" maxstacksizecharacterinventory="2" scale="0.5" category="Weapon" allowasextracargo="true" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,assaultrifleammo,handheldammo,vceammopackage" impactsoundtag="impact_metal_light">
-    <PreferredContainer primary="assaultrifle" minamount="1" maxamount="1" spawnprobability="1"/>
-    <PreferredContainer primary="armcab" secondary="secarmcab"/>
+    <PreferredContainer primary="assaultrifle" minamount="1" maxamount="1" spawnprobability="1" />
+    <PreferredContainer primary="armcab" secondary="secarmcab" />
     <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="960,960,64,64" />
     <Sprite texture="Content/Items/Weapons/weapons_new.png" depth="0.54" sourcerect="146,157,21,44" origin="0.5,0.5" />
     <Body width="28" height="40" density="25" />
-    <VirtualizedAmmoStorage ProjectileIdentifier="shotgunshell"/>
-    <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect"/>
+    <VirtualizedAmmoStorage ProjectileIdentifier="shotgunshell" />
+    <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect" />
   </Item>
-
   <Item identifier="vceammoloadertestmagazine" name="VCE Loader Test Magazine" category="Weapon" health="30" maxstacksize="32" maxstacksizecharacterinventory="8" tags="smallitem,vcevirtualmagazine,smgammo">
     <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="960,960,64,64" />
     <Sprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="146,157,21,44" depth="0.54" />
@@ -39,7 +36,6 @@
     <VirtualizedMagazine AllowedAmmoTags="shotgunammo" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect" />
   </Item>
-  
   <Item identifier="vceammoloadertestpack" name="VCE Shotgun Ammo Package" category="Weapon" tags="smallitem,vceammopackage" health="120" maxstacksize="1">
     <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="960,960,64,64" />
     <Sprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="146,157,21,44" depth="0.54" />
@@ -53,5 +49,93 @@
     <Body width="28" height="40" density="25" />
     <VirtualizedAmmoStorage projectileidentifier="shotgunshellblunt" />
     <Holdable slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect" />
+  </Item>
+  <Item name="VCE Airburst Test Launcher" identifier="vceairbursttestgun" category="Weapon" cargocontaineridentifier="metalcrate" tags="mediumitem,weapon,gun,gunsmith,provocativetohumanai,mountableweapon" Scale="0.5" impactsoundtag="impact_metal_light">
+    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="896,831,64,64" origin="0.5,0.5" />
+    <Sprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="0,244,186,65" depth="0.55" origin="0.5,0.5" />
+    <Body width="170" height="40" density="25" />
+    <Holdable slots="RightHand+LeftHand" controlpose="true" holdpos="40,-20" aimpos="45,-10" handle1="-33,-15" handle2="26,5" holdangle="-25" />
+    <Wearable slots="Bag" msg="ItemMsgEquipSelect" canbeselected="false" canbepicked="true" pickkey="Select">
+      <sprite name="Grenade Launcher Worn" texture="Content/Items/Weapons/weapons_new.png" canbehiddenbyotherwearables="false" sourcerect="0,244,186,65" rotation="90" depth="0.6" limb="Torso" depthlimb="LeftArm" scale="0.5" origin="0.5,0.8" />
+    </Wearable>
+    <RangedWeapon barrelpos="80,11" reload="0.8" spread="0" unskilledspread="0" combatPriority="75" drawhudwhenequipped="true" crosshairscale="0.2">
+      <Crosshair texture="Content/Items/Weapons/Crosshairs.png" sourcerect="0,256,256,256" />
+      <CrosshairPointer texture="Content/Items/Weapons/Crosshairs.png" sourcerect="256,256,256,256" />
+      <ParticleEmitter particle="muzzleflashchaingun" particleamount="1" velocitymin="0" velocitymax="0" scalemin="0.5" scalemax="0.6" />
+      <ParticleEmitter particle="explosionsmoke" particleamount="1" velocitymin="0" velocitymax="0" scalemin="0.5" scalemax="0.6" />
+      <Sound file="Content/Items/Weapons/GrenadeLauncherShot1.ogg" type="OnUse" range="1000" />
+      <Sound file="Content/Items/Weapons/GrenadeLauncherShot2.ogg" type="OnUse" range="1000" />
+      <Sound file="Content/Items/Weapons/GrenadeLauncherShot3.ogg" type="OnUse" range="1000" />
+      <StatusEffect type="OnUse" target="This">
+        <Explosion range="150.0" force="2" shockwave="false" smoke="false" flames="false" flash="true" sparks="false" underwaterbubble="false" applyfireeffects="false" camerashake="6.0" />
+      </StatusEffect>
+      <RequiredItems items="grenade" type="Contained" msg="ItemMsgAmmoRequired" />
+      <RequiredSkill identifier="weapons" level="60" />
+    </RangedWeapon>
+    <!--Holds six grenades at a time-->
+    <ItemContainer capacity="6" maxstacksize="1" hideitems="false" ShowTotalStackCapacityInContainedStateIndicator="true" containedstateindicatorstyle="bullet" containedspritedepth="0.56">
+      <Containable items="grenade" hide="true" />
+      <SlotIcon slotindex="0" texture="Content/UI/StatusMonitorUI.png" sourcerect="448,448,64,64" origin="0.5,0.5" />
+      <SlotIcon slotindex="1" texture="Content/UI/StatusMonitorUI.png" sourcerect="448,448,64,64" origin="0.5,0.5" />
+      <SlotIcon slotindex="2" texture="Content/UI/StatusMonitorUI.png" sourcerect="448,448,64,64" origin="0.5,0.5" />
+      <SlotIcon slotindex="3" texture="Content/UI/StatusMonitorUI.png" sourcerect="448,448,64,64" origin="0.5,0.5" />
+      <SlotIcon slotindex="4" texture="Content/UI/StatusMonitorUI.png" sourcerect="448,448,64,64" origin="0.5,0.5" />
+      <SlotIcon slotindex="5" texture="Content/UI/StatusMonitorUI.png" sourcerect="448,448,64,64" origin="0.5,0.5" />
+      <SlotIcon slotindex="6" texture="Content/UI/StatusMonitorUI.png" sourcerect="320,448,64,64" origin="0.5,0.5" />
+      <SubContainer capacity="1" maxstacksize="1">
+        <Containable items="flashlight" hide="false" itempos="22,-1" setactive="true" />
+      </SubContainer>
+    </ItemContainer>
+    <TrajectoryCalculator/>
+    <aitarget sightrange="500" soundrange="500" fadeouttime="3" />
+    <Quality>
+      <QualityStat stattype="ExplosionRadius" value="0.1" />
+      <QualityStat stattype="ExplosionDamage" value="0.1" />
+    </Quality>
+    <Upgrade gameversion="0.10.0.0" scale="0.5" />
+    <SkillRequirementHint identifier="weapons" level="60" />
+  </Item>
+  <Item name="VCE 40mm Airburst Test Round" identifier="vceairbursttestround" category="Weapon" maxstacksize="32" maxstacksizecharacterinventory="8" interactthroughwalls="true" cargocontaineridentifier="metalcrate" tags="smallitem,grenade" Scale="0.5" impactsoundtag="impact_metal_light">
+    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="704,960,64,64" origin="0.5,0.5" />
+    <Sprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="215,286,41,17" depth="0.55" origin="0.5,0.5" />
+    <Body width="38" height="15" density="30" gravityscale="0" lineardamping="0" waterdragcoefficient="0" />
+    <Pickable slots="Any" msg="ItemMsgPickUpSelect" />
+    <AirburstProjectile characterusable="false" launchimpulse="20.0" sticktocharacters="false" removeonhit="true">
+      <airburst maxlifetime="30" />
+      <StatusEffect type="OnAbility" target="This">
+        <Sound file="Content/Items/Weapons/ExplosionDebris2.ogg" range="2000" />
+        <Explosion range="300" force="5">
+          <Affliction identifier="explosiondamage" strength="100" />
+        </Explosion>
+      </StatusEffect>
+    </AirburstProjectile>
+    <Upgrade gameversion="0.10.0.0" scale="0.5" />
+  </Item>
+  <Item identifier="vcenightvisiontest" name="" category="Equipment" tags="smallitem" scale="0.5">
+    <InventoryIcon texture="Content/Items/JobGear/TalentGear.png" sourcerect="0,224,63,31" />
+    <Sprite texture="Content/Items/JobGear/TalentGear.png" sourcerect="0,224,63,31" depth="0.55" />
+    <Body width="70" height="24" density="15" />
+    <Wearable slots="Any,Head">
+      <sprite texture="Content/Items/JobGear/TalentGear.png" limb="Head" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.65" sourcerect="1,192,64,31" origin="0.4,0.5" />
+    </Wearable>
+    <NightVision ambientboost="0.25">
+      <Thermal mode="Full" />
+    </NightVision>
+  </Item>
+  <!--ENVG: 90,180,180,150/255,69,0,120-->
+  <!--WHOT: 50, 50, 50, 255/200,200,200,255-->
+  <!--BHOT: 200,200,200,200/0,0,0,255-->
+  <Item identifier="vcenightvisionedge" name="VCE Night Vision Test - Thermal Edge" variantof="vcenightvisiontest">
+    <NightVision gain="2,12" ambientboost="0.0" noise="0.1" grainsize="1" scanline="0" scanlinewidth="2" vignette="0.0" lens="0">
+      <Thermal mode="Edge" range="20000" linecolor="255,69,0,120" linethickness="2"
+               strength="5" blend="1" refreshrate="40" maxtargets="16" showdead="false" />
+    </NightVision>
+  </Item>
+  <Item identifier="vcenightvisionlamp" name="" variantof="lamp">
+    <LightComponent powerconsumption="0" range="1400" ison="true" />
+    <CustomInterface canbeselected="true">
+      <GuiFrame relativesize="0.16,0.075" anchor="CenterLeft" pivot="BottomLeft" relativeoffset="0.006,-0.05" style="ItemUI" />
+      <TickBox text="connection.togglestate" targetitemcomponent="LightComponent" propertyname="IsOn" continuoussignal="false" getvalueinterval="0.5" />
+    </CustomInterface>
   </Item>
 </Items>

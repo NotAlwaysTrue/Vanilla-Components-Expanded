@@ -48,7 +48,7 @@ namespace VCE_VoidShield
             float simHeight = ConvertUnits.ToSimUnits(Height);
             float simRadius = ConvertUnits.ToSimUnits(Radius);
 
-            collider = new PhysicsBody(simWidth, simHeight, simRadius, 1f, 
+            collider = new PhysicsBody(simWidth, simHeight, simRadius, 1f,
                 BodyType.Dynamic, Physics.CollisionItemBlocking, Physics.CollisionProjectile)
             {
                 Enabled = ShieldActive,

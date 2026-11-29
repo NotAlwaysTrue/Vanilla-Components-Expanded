@@ -1,17 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-
   <ItemGroup>
     <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla.Publicized" Version="1.15.24" />
   </ItemGroup>
-
-
   <ItemGroup>
     <ProjectReference Include="..\ClientProject\WindowsClient.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
@@ -38,11 +34,8 @@
       <Private>false</Private>
     </ProjectReference>
   </ItemGroup>
-
   <Import Project="..\BuildData.props" />
-
   <!-- Generates Properties\launchSettings.json from launchSettings.template.json, expanding
        $(BarotraumaExePath), because launchSettings.json itself is never MSBuild-evaluated. -->
   <Import Project="LaunchSettings.targets" />
-
 </Project>

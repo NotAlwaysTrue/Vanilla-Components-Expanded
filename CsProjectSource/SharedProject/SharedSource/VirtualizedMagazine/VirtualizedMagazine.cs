@@ -40,10 +40,11 @@ namespace VCE_VirtualizedMagazine
             }
         }
 
-        public static Dictionary<(Identifier, Type ,int), ContentXElement> ChachedElements = new();
+        public static Dictionary<(Identifier, Type, int), ContentXElement> ChachedElements = new();
         public static ContentXElement GetComponentElementByID<T>(Identifier id, int index) where T : ItemComponent
         {
-            if (id == null) { return null; };
+            if (id == null) { return null; }
+            ;
             if (ChachedElements.TryGetValue((id, typeof(T), index), out var output))
             {
                 return output;
@@ -250,7 +251,7 @@ namespace VCE_VirtualizedMagazine
                 }
             }
             inarray = outarray;
-            if(Inventory == null) { return; }
+            if (Inventory == null) { return; }
             UpdateAmmoData(Inventory.FindItemByIdentifier(virtprojID));
         }
 
@@ -398,7 +399,7 @@ namespace VCE_VirtualizedMagazine
             {
                 bool isEditor = false;
 #if CLIENT
-                        isEditor = Screen.Selected == GameMain.SubEditorScreen;
+                isEditor = Screen.Selected == GameMain.SubEditorScreen;
 #endif
                 if (!isEditor && (Entity.Spawner == null || Entity.Spawner.Removed) && GameMain.NetworkMember == null)
                 {

@@ -131,13 +131,15 @@ public sealed partial class AmmoLoader
         int sideInset = GUIStyle.ItemFrameMargin.X / 2;
         int topInset = GUIStyle.ItemFrameTopBarHeight + gap;
         var root = new GUILayoutGroup(new RectTransform(GuiFrame.Rect.Size - new Point(sideInset * 2, topInset + sideInset),
-            GuiFrame.RectTransform) { AbsoluteOffset = new Point(sideInset, topInset) })
+            GuiFrame.RectTransform)
+        { AbsoluteOffset = new Point(sideInset, topInset) })
         {
             AbsoluteSpacing = gap
         };
         // Presets and item containers live in windows of their own; this one keeps the editor, Output and stock.
         GUILayoutGroup PanelRow(int height) => new(new RectTransform(new Point(root.Rect.Width, height), root.RectTransform),
-            isHorizontal: true) { AbsoluteSpacing = gap };
+            isHorizontal: true)
+        { AbsoluteSpacing = gap };
         int listInset = Math.Max(2, (int)(4 * GUI.Scale));
         int magazineWidth = (int)(root.Rect.Width * 0.26f);
         int supplyWidth = root.Rect.Width - magazineWidth - gap;
@@ -162,18 +164,20 @@ public sealed partial class AmmoLoader
             startSectionFrame.RectTransform, Anchor.TopLeft),
             SectionHeaderText("startsection", startSection.Sum(r => r.Count), showStartSection), Alignment.CenterLeft,
             "GUIButtonSmallFreeScale")
-            {
-                ToolTip = L("startsection"),
-                OnClicked = (_, _) => { ToggleSection(SectionStart); return true; }
-            };
+        {
+            ToolTip = L("startsection"),
+            OnClicked = (_, _) => { ToggleSection(SectionStart); return true; }
+        };
         startSectionList = new GUIListBox(new RectTransform(new Point(sequenceWidth, 1), startSectionFrame.RectTransform,
-            Anchor.TopLeft)) { AutoHideScrollBar = true, KeepSpaceForScrollBar = true };
+            Anchor.TopLeft))
+        { AutoHideScrollBar = true, KeepSpaceForScrollBar = true };
         startSectionList.ToolTip = L("topfirst");
         startSectionList.CurrentSelectMode = GUIListBox.SelectMode.None;
         startSectionList.CanTakeKeyBoardFocus = false;
         startSectionList.Visible = showStartSection;
         sequenceList = new GUIListBox(new RectTransform(new Point(sequenceWidth, Math.Max(1, sequenceArea.Rect.Height)),
-            sequenceArea.RectTransform, Anchor.TopLeft)) { AutoHideScrollBar = false, KeepSpaceForScrollBar = true };
+            sequenceArea.RectTransform, Anchor.TopLeft))
+        { AutoHideScrollBar = false, KeepSpaceForScrollBar = true };
         sequenceList.ToolTip = L("topfirst");
         sequenceList.CurrentDragMode = GUIListBox.DragMode.DragWithinBox;
         sequenceList.CurrentSelectMode = GUIListBox.SelectMode.None;
@@ -190,17 +194,18 @@ public sealed partial class AmmoLoader
         // upwards (the main list above loses that height) and the rows still render below their header.
         endSectionFrame = new GUIFrame(new RectTransform(new Point(sequenceWidth, sectionHeaderHeight),
             sequenceArea.RectTransform, Anchor.TopLeft)
-            { AbsoluteOffset = new Point(0, Math.Max(0, sequenceArea.Rect.Height - sectionHeaderHeight)) }, style: null);
+        { AbsoluteOffset = new Point(0, Math.Max(0, sequenceArea.Rect.Height - sectionHeaderHeight)) }, style: null);
         endSectionHeader = new GUIButton(new RectTransform(new Point(sequenceWidth, sectionHeaderHeight), endSectionFrame.RectTransform),
             SectionHeaderText("endsection", endSection.Sum(r => r.Count), showEndSection), Alignment.CenterLeft,
             "GUIButtonSmallFreeScale")
-            {
-                ToolTip = L("endsection"),
-                OnClicked = (_, _) => { ToggleSection(SectionEnd); return true; }
-            };
+        {
+            ToolTip = L("endsection"),
+            OnClicked = (_, _) => { ToggleSection(SectionEnd); return true; }
+        };
         endSectionList = new GUIListBox(new RectTransform(new Point(sequenceWidth, 1), endSectionFrame.RectTransform,
-            Anchor.TopLeft) { AbsoluteOffset = new Point(0, sectionHeaderHeight) })
-            { AutoHideScrollBar = true, KeepSpaceForScrollBar = true };
+            Anchor.TopLeft)
+        { AbsoluteOffset = new Point(0, sectionHeaderHeight) })
+        { AutoHideScrollBar = true, KeepSpaceForScrollBar = true };
         endSectionList.ToolTip = L("topfirst");
         endSectionList.CurrentSelectMode = GUIListBox.SelectMode.None;
         endSectionList.CanTakeKeyBoardFocus = false;
@@ -210,12 +215,14 @@ public sealed partial class AmmoLoader
         editorActions.RelativeSpacing = 0;
         editorActions.AbsoluteSpacing = listInset;
         var nameActions = new GUILayoutGroup(new RectTransform(new Point(arrangementWidth, editorActions.Rect.Height),
-            editorActions.RectTransform), isHorizontal: true, childAnchor: Anchor.CenterLeft) { AbsoluteSpacing = gap };
+            editorActions.RectTransform), isHorizontal: true, childAnchor: Anchor.CenterLeft)
+        { AbsoluteSpacing = gap };
         var nameLabel = Label(nameActions, L("presetname"), 1);
         nameLabel.Padding = Vector4.Zero;
         nameLabel.RectTransform.Resize(new Point((int)Math.Ceiling(nameLabel.TextSize.X), nameActions.Rect.Height));
         presetName = new GUITextBox(new RectTransform(new Point(arrangementWidth - nameLabel.Rect.Width - gap, nameActions.Rect.Height),
-            nameActions.RectTransform), name, font: GUIStyle.SmallFont) { MaxTextLength = 48 };
+            nameActions.RectTransform), name, font: GUIStyle.SmallFont)
+        { MaxTextLength = 48 };
         presetName.OnTextChanged += (_, _) => { draftDirty = uiDirty = true; message = ""; return true; };
         var saveActions = new GUILayoutGroup(new RectTransform(new Point(editor.Rect.Width - arrangementWidth - listInset, editorActions.Rect.Height),
             editorActions.RectTransform), isHorizontal: true, childAnchor: Anchor.CenterLeft);
@@ -247,11 +254,11 @@ public sealed partial class AmmoLoader
         repeatRow.RelativeSpacing = 0;
         autoRepeatBox = new GUITickBox(new RectTransform(new Vector2(1, 1), repeatRow.RectTransform, Anchor.CenterLeft),
             L("autorepeat"), font: GUIStyle.SmallFont)
-            {
-                Selected = autoRepeat,
-                ToolTip = L("autorepeathint"),
-                OnSelected = box => { autoRepeat = box.Selected; uiDirty = true; return true; }
-            };
+        {
+            Selected = autoRepeat,
+            ToolTip = L("autorepeathint"),
+            OnSelected = box => { autoRepeat = box.Selected; uiDirty = true; return true; }
+        };
 
         var lower = PanelRow(root.Rect.Height - upperHeight - gap);
         var supply = Column(lower, supplyWidth, listInset);
@@ -297,9 +304,11 @@ public sealed partial class AmmoLoader
         int width = Math.Max(SlotHolderWidth(slot), (int)(IOCaptionWidth * GUI.Scale)) + sideInset * 2 + (int)(8 * GUI.Scale);
         bool fitsRight = GuiFrame!.Rect.Right + gap + width <= GameMain.GraphicsWidth;
         ioFrame = new GUIFrame(new RectTransform(new Point(width, height), GuiFrame.RectTransform, Anchor.TopLeft)
-            { AbsoluteOffset = new Point(fitsRight ? GuiFrame.Rect.Width + gap : -width - gap, 0) }, style: "ItemUI");
+        { AbsoluteOffset = new Point(fitsRight ? GuiFrame.Rect.Width + gap : -width - gap, 0) }, style: "ItemUI");
         var panel = new GUILayoutGroup(new RectTransform(new Point(width - sideInset * 2, content + bottomPad),
-            ioFrame.RectTransform) { AbsoluteOffset = new Point(sideInset, topInset) }) { AbsoluteSpacing = gap };
+            ioFrame.RectTransform)
+        { AbsoluteOffset = new Point(sideInset, topInset) })
+        { AbsoluteSpacing = gap };
         // Full panel height: the column background must not add empty space above the first caption.
         var ioPanel = Column(panel, panel.Rect.Width, 0, 1f);
         // Each section carries its own caption gap; the group must not add another one between them.
@@ -319,7 +328,7 @@ public sealed partial class AmmoLoader
         // component list backwards, so the drag area has to be the one on top.
         new GUIDragHandle(new RectTransform(new Point(width, (int)GUIStyle.ItemFrameTopBarHeight), ioFrame.RectTransform, Anchor.TopLeft),
             ioFrame.RectTransform, null)
-            { DragArea = new Rectangle(0, 0, GameMain.GraphicsWidth, GameMain.GraphicsHeight) };
+        { DragArea = new Rectangle(0, 0, GameMain.GraphicsWidth, GameMain.GraphicsHeight) };
     }
 
     /// <summary>Vanilla chevrons stacked beside the rack, split around the gap between its second and third slot.</summary>
@@ -337,7 +346,7 @@ public sealed partial class AmmoLoader
             AbsoluteOffset = new Point(row.Rect.Width / 2 + slot / 2 + (int)(10 * GUI.Scale),
                 centerY - blockHeight / 2 - size / 2)
         }, isHorizontal: false, childAnchor: Anchor.Center)
-            { AbsoluteSpacing = spacing, IgnoreLayoutGroups = true };
+        { AbsoluteSpacing = spacing, IgnoreLayoutGroups = true };
         slotUpButton = NumberArrowButton(block, size, "PlusButton", L("slotprev"), () => RequestSelectSlot(TargetSlot - 1));
         slotDownButton = NumberArrowButton(block, size, "MinusButton", L("slotnext"), () => RequestSelectSlot(TargetSlot + 1));
     }
@@ -353,7 +362,7 @@ public sealed partial class AmmoLoader
         Action action)
     {
         var button = new GUIButton(new RectTransform(new Point(size), parent.RectTransform), Alignment.Center, null, null)
-            { ToolTip = tooltip, OnClicked = (_, _) => { action(); return true; } };
+        { ToolTip = tooltip, OnClicked = (_, _) => { action(); return true; } };
         if (GUIStyle.GetComponentStyle("GUINumberInput") is { } numberInput &&
             numberInput.ChildStyles.TryGetValue(style.ToIdentifier(), out var arrowStyle))
         {
@@ -437,8 +446,11 @@ public sealed partial class AmmoLoader
         // Regular font, not the small one: the small font was scaled further down to fit its column.
         return new GUITextBlock(new RectTransform(new Vector2(1, 1), row.RectTransform), text, font: GUIStyle.Font)
         {
-            CanBeFocused = false, AutoScaleHorizontal = true, Padding = Vector4.Zero,
-            TextAlignment = Alignment.Center, TextScale = IOCaptionScale
+            CanBeFocused = false,
+            AutoScaleHorizontal = true,
+            Padding = Vector4.Zero,
+            TextAlignment = Alignment.Center,
+            TextScale = IOCaptionScale
         };
     }
 
@@ -449,7 +461,7 @@ public sealed partial class AmmoLoader
         var row = FixedRow(parent, SlotBoxHeight(slot, slots));
         return new GUIFrame(new RectTransform(new Point(SlotHolderWidth(slot), SlotHolderHeight(slot, slots)),
             row.RectTransform, Anchor.TopCenter), style: null)
-            { IgnoreLayoutGroups = true };
+        { IgnoreLayoutGroups = true };
     }
 
     /// <summary>Preset library in a window of its own, parked on the left of the main window.</summary>
@@ -459,13 +471,15 @@ public sealed partial class AmmoLoader
         int height = GuiFrame.Rect.Height;
         bool fitsLeft = GuiFrame.Rect.Left - gap - width >= 0;
         presetFrame = new GUIFrame(new RectTransform(new Point(width, height), GuiFrame.RectTransform, Anchor.TopLeft)
-            { AbsoluteOffset = new Point(fitsLeft ? -width - gap : GuiFrame.Rect.Width + gap, 0) }, style: "ItemUI");
+        { AbsoluteOffset = new Point(fitsLeft ? -width - gap : GuiFrame.Rect.Width + gap, 0) }, style: "ItemUI");
         // Its own title bar, so the preset window can be parked anywhere.
         new GUIDragHandle(new RectTransform(new Point(width, (int)GUIStyle.ItemFrameTopBarHeight), presetFrame.RectTransform, Anchor.TopLeft),
             presetFrame.RectTransform, null)
-            { DragArea = new Rectangle(0, 0, GameMain.GraphicsWidth, GameMain.GraphicsHeight) };
+        { DragArea = new Rectangle(0, 0, GameMain.GraphicsWidth, GameMain.GraphicsHeight) };
         var panel = new GUILayoutGroup(new RectTransform(new Point(width - sideInset * 2, height - topInset - sideInset),
-            presetFrame.RectTransform) { AbsoluteOffset = new Point(sideInset, topInset) }) { AbsoluteSpacing = gap };
+            presetFrame.RectTransform)
+        { AbsoluteOffset = new Point(sideInset, topInset) })
+        { AbsoluteSpacing = gap };
         var presets = Column(panel, panel.Rect.Width, 0);
         presetScope = Label(presets, "", 0.06f);
         presetList = new GUIListBox(new RectTransform(new Vector2(1, 0.86f), presets.RectTransform), useMouseDownToSelect: true)
@@ -512,37 +526,38 @@ public sealed partial class AmmoLoader
     private static GUILayoutGroup Column(GUILayoutGroup parent, int width, int horizontalInset, float heightFactor = 0.95f)
     {
         var panel = new GUIFrame(new RectTransform(new Point(width, parent.Rect.Height), parent.RectTransform), style: null, color: new Color(24, 33, 33))
-            { OutlineColor = new Color(65, 78, 73), OutlineThickness = 1 };
+        { OutlineColor = new Color(65, 78, 73), OutlineThickness = 1 };
         var group = new GUILayoutGroup(new RectTransform(new Point(width - horizontalInset * 2, (int)(panel.Rect.Height * heightFactor)),
-            panel.RectTransform, Anchor.Center)) { RelativeSpacing = 0.012f };
+            panel.RectTransform, Anchor.Center))
+        { RelativeSpacing = 0.012f };
         return group;
     }
 
     private static GUITextBlock Label(GUILayoutGroup parent, LocalizedString text, float height, float width = 1) =>
         new(new RectTransform(new Vector2(width, height), parent.RectTransform), text, font: GUIStyle.SmallFont)
-            { AutoScaleHorizontal = true, CanBeFocused = false };
+        { AutoScaleHorizontal = true, CanBeFocused = false };
 
     private static GUITextBlock DragMarker(GUILayoutGroup parent) =>
         new(new RectTransform(new Point((int)(16 * GUI.Scale)), parent.RectTransform, isFixedSize: true),
             "=", font: GUIStyle.SmallFont, textAlignment: Alignment.Center)
-            { Padding = Vector4.Zero, CanBeFocused = false };
+        { Padding = Vector4.Zero, CanBeFocused = false };
 
     private static GUITextBlock CheckAmountLabel(GUILayoutGroup parent, LocalizedString text) =>
         new(new RectTransform(new Vector2(0.43f, 1), parent.RectTransform, Anchor.CenterRight),
             text, font: GUIStyle.SmallFont, textAlignment: Alignment.CenterLeft)
-            { IgnoreLayoutGroups = true, Padding = Vector4.Zero, AutoScaleHorizontal = true, CanBeFocused = false };
+        { IgnoreLayoutGroups = true, Padding = Vector4.Zero, AutoScaleHorizontal = true, CanBeFocused = false };
 
     private static GUITextBlock AmmoLabel(GUILayoutGroup parent, string id, string text, float width = 1)
     {
         var cell = new GUIFrame(new RectTransform(new Vector2(width, 1), parent.RectTransform), style: null)
-            { CanBeFocused = false };
+        { CanBeFocused = false };
         var prefab = ItemPrefab.FindByIdentifier(id.ToIdentifier()) as ItemPrefab;
         int size = Math.Min(cell.Rect.Height, (int)(20 * GUI.Scale));
         int inset = size + (int)(2 * GUI.Scale);
         // Match the text's optical center despite transparent padding in inventory icons.
         int iconLift = Math.Min((cell.Rect.Height - size) / 2, (int)(2 * GUI.Scale));
         new GUIImage(new RectTransform(new Point(size), cell.RectTransform, Anchor.CenterLeft)
-            { AbsoluteOffset = new Point(0, -iconLift) },
+        { AbsoluteOffset = new Point(0, -iconLift) },
             prefab?.InventoryIcon ?? prefab?.Sprite, scaleToFit: true)
         {
             CanBeFocused = false,
@@ -550,8 +565,9 @@ public sealed partial class AmmoLoader
             Color = prefab?.InventoryIcon != null ? prefab.InventoryIconColor : prefab?.SpriteColor ?? Color.White
         };
         return new GUITextBlock(new RectTransform(new Point(Math.Max(0, cell.Rect.Width - inset), cell.Rect.Height),
-            cell.RectTransform, Anchor.CenterLeft) { AbsoluteOffset = new Point(inset, 0) }, text, font: GUIStyle.SmallFont)
-            { Padding = Vector4.Zero, AutoScaleHorizontal = true, CanBeFocused = false, ToolTip = text };
+            cell.RectTransform, Anchor.CenterLeft)
+        { AbsoluteOffset = new Point(inset, 0) }, text, font: GUIStyle.SmallFont)
+        { Padding = Vector4.Zero, AutoScaleHorizontal = true, CanBeFocused = false, ToolTip = text };
     }
 
     private static void BindStockTooltip(GUIComponent tile, ItemPrefab? prefab, string fallback, Func<LocalizedString>? hint = null)
@@ -590,13 +606,14 @@ public sealed partial class AmmoLoader
 
     private static GUILayoutGroup ListRow(GUIListBox list, int height = 32) =>
         new(new RectTransform(new Vector2(1, 0), list.Content.RectTransform,
-            minSize: new Point(0, (int)(height * GUI.Scale))), isHorizontal: true) { RelativeSpacing = 0.01f };
+            minSize: new Point(0, (int)(height * GUI.Scale))), isHorizontal: true)
+        { RelativeSpacing = 0.01f };
 
     private static void TextRow(GUIListBox list, string text, Color? color = null, int height = 26)
     {
         var row = new GUITextBlock(new RectTransform(new Vector2(1, 0), list.Content.RectTransform,
             minSize: new Point(0, (int)(height * GUI.Scale))), text, font: GUIStyle.SmallFont)
-            { ToolTip = text, AutoScaleHorizontal = true, CanBeFocused = false };
+        { ToolTip = text, AutoScaleHorizontal = true, CanBeFocused = false };
         if (color.HasValue) { row.TextColor = color.Value; }
     }
 
@@ -773,11 +790,11 @@ public sealed partial class AmmoLoader
         int size = (int)(44 * GUI.Scale);
         gestureGhost = new GUIImage(new RectTransform(new Point(size), GuiFrame.RectTransform),
             prefab?.InventoryIcon ?? prefab?.Sprite, scaleToFit: true)
-            {
-                CanBeFocused = false,
-                IgnoreLayoutGroups = true,
-                Color = prefab?.InventoryIcon != null ? prefab.InventoryIconColor : prefab?.SpriteColor ?? Color.White
-            };
+        {
+            CanBeFocused = false,
+            IgnoreLayoutGroups = true,
+            Color = prefab?.InventoryIcon != null ? prefab.InventoryIconColor : prefab?.SpriteColor ?? Color.White
+        };
     }
 
     private void MoveGestureGhost(Point mouse)
@@ -830,7 +847,7 @@ public sealed partial class AmmoLoader
             };
             new GUITextBlock(new RectTransform(new Vector2(0.96f, 1), row.RectTransform, Anchor.Center),
                 $"{MagazinePresetLibrary.GetName(preset)} | {runs.Sum(r => r.Count)} {L("rounds")}", font: GUIStyle.SmallFont)
-                { AutoScaleHorizontal = true, CanBeFocused = false };
+            { AutoScaleHorizontal = true, CanBeFocused = false };
         }
         // Local-only presets: the machine has the file, but the list it uses (the server's, in multiplayer) does not
         // contain it yet. Greyed out and not selectable, with an upload button on the right of the row.
@@ -846,7 +863,7 @@ public sealed partial class AmmoLoader
             };
             new GUITextBlock(new RectTransform(new Vector2(0.70f, 1), row.RectTransform, Anchor.CenterLeft),
                 $"{MagazinePresetLibrary.GetName(preset)} | {runs.Sum(r => r.Count)} {L("rounds")}", font: GUIStyle.SmallFont)
-                { AutoScaleHorizontal = true, CanBeFocused = false, TextColor = LocalPresetColor };
+            { AutoScaleHorizontal = true, CanBeFocused = false, TextColor = LocalPresetColor };
             new GUIButton(new RectTransform(new Vector2(0.28f, 0.78f), row.RectTransform, Anchor.CenterRight),
                 L("upload"), style: "GUIButtonSmallFreeScale")
             {
@@ -936,13 +953,15 @@ public sealed partial class AmmoLoader
             {
                 new GUITextBlock(new RectTransform(new Point(stockCellSize, stockImageHeight), tile.RectTransform, Anchor.TopCenter),
                     AmmoName(p.Key), font: GUIStyle.SmallFont, textAlignment: Alignment.Center, wrap: true)
-                    { CanBeFocused = false, AutoScaleHorizontal = true };
+                { CanBeFocused = false, AutoScaleHorizontal = true };
             }
             new GUITextBlock(new RectTransform(new Point(stockCellSize, stockCaptionHeight), tile.RectTransform, Anchor.BottomRight),
                 stockCaption,
                 font: GUIStyle.SmallFont, textAlignment: Alignment.BottomRight)
             {
-                CanBeFocused = false, AutoScaleHorizontal = !UseSupplyStorage, Shadow = true,
+                CanBeFocused = false,
+                AutoScaleHorizontal = !UseSupplyStorage,
+                Shadow = true,
                 TextScale = UseSupplyStorage ? 0.75f : 1f,
                 Padding = new Vector4(4 * GUI.Scale, 0, 4 * GUI.Scale, 2 * GUI.Scale)
             };
@@ -997,7 +1016,7 @@ public sealed partial class AmmoLoader
             AmmoLabel(row, group.Key, AmmoName(group.Key), 0.7f);
             _ = new GUITextBlock(new RectTransform(new Vector2(0.28f, 1), row.RectTransform, Anchor.CenterRight),
                 $"x{group.Count()}", font: GUIStyle.SmallFont, textAlignment: Alignment.CenterRight)
-                { Padding = Vector4.Zero, AutoScaleHorizontal = true, CanBeFocused = false };
+            { Padding = Vector4.Zero, AutoScaleHorizontal = true, CanBeFocused = false };
         }
         magazineCaption!.Text = $"{L("targetslot")} | {TargetSlot + 1}/{Math.Max(1, TargetSlotCount)}";
         // The arrows sit between the second and third slot, so a shorter rack has nowhere to put them.
@@ -1179,7 +1198,7 @@ public sealed partial class AmmoLoader
     {
         new GUITextBlock(new RectTransform(new Vector2(1, 0), list.Content.RectTransform,
             minSize: new Point(0, Math.Max(1, height))), text, font: GUIStyle.SmallFont)
-            { ToolTip = text, AutoScaleHorizontal = true, CanBeFocused = false };
+        { ToolTip = text, AutoScaleHorizontal = true, CanBeFocused = false };
     }
 
     /// <summary>Height one row occupies in <paramref name="list" />: measured from the rows, or the planned height.</summary>
@@ -1231,12 +1250,14 @@ public sealed partial class AmmoLoader
             next += run.Count;
             var card = new GUIFrame(new RectTransform(new Vector2(1, 0), list.Content.RectTransform,
                 minSize: new Point(0, rowHeight)), style: "ListBoxElement")
-                {
-                    UserData = new SequenceRow(section, index), CanBeFocused = true,
-                    ToolTip = $"{AmmoName(run.Id)} x {run.Count}\n{L("dragorder")}"
-                };
+            {
+                UserData = new SequenceRow(section, index),
+                CanBeFocused = true,
+                ToolTip = $"{AmmoName(run.Id)} x {run.Count}\n{L("dragorder")}"
+            };
             var row = new GUILayoutGroup(new RectTransform(new Vector2(0.98f, 0.9f), card.RectTransform, Anchor.Center),
-                isHorizontal: true, childAnchor: Anchor.CenterLeft) { RelativeSpacing = 0.01f, CanBeFocused = false };
+                isHorizontal: true, childAnchor: Anchor.CenterLeft)
+            { RelativeSpacing = 0.01f, CanBeFocused = false };
             DragMarker(row);
             var ammoLabel = AmmoLabel(row, run.Id, $"{number:D2} | {AmmoName(run.Id)}", 0.6f);
             if (!IsCompatible(target, run.Id)) { ammoLabel.TextColor = Color.OrangeRed; }

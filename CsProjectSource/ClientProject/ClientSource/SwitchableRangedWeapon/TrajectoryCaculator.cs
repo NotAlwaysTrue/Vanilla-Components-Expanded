@@ -34,7 +34,7 @@ namespace VCE_SRW
             if (!character.HeldItems.Contains(item)) { return; }
 
             base.DrawHUD(spriteBatch, character);
-            
+
             {
                 DrawProjectileTrajectory(spriteBatch, TimeOfFly);
             }

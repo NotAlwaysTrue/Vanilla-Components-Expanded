@@ -1,11 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <infotexts language="Simplified Chinese" nowhitespace="false" translatedname="中文(简体)">
-
   <entityname.vceluacomponent>Lua 组件</entityname.vceluacomponent>
   <entitydescription.vceluacomponent>使用 Lua 脚本进行嵌入式编程</entitydescription.vceluacomponent>
   <entityname.vceammoloader>通用装弹机</entityname.vceammoloader>
   <entitydescription.vceammoloader>投入弹药包储存弹药，按编排装填入弹匣。</entitydescription.vceammoloader>
-  
   <vce.ammoloader.plan>编排</vce.ammoloader.plan>
   <vce.ammoloader.loadpreset>加载预设</vce.ammoloader.loadpreset>
   <vce.ammoloader.delete>×</vce.ammoloader.delete>
@@ -72,4 +70,16 @@
   <vce.ammoloader.upload>上传</vce.ammoloader.upload>
   <vce.ammoloader.uploadhint>把本地预设上传到预设列表</vce.ammoloader.uploadhint>
   <vce.ammoloader.localpreset>本地预设 | 尚未加入列表</vce.ammoloader.localpreset>
+  <entityname.vcenightvisiontest>VCE 测试夜视仪</entityname.vcenightvisiontest>
+  <entitydescription.vcenightvisiontest>佩戴后开启夜视。</entitydescription.vcenightvisiontest>
+  <entityname.vcenightvisionlamp>VCE 测试舱灯</entityname.vcenightvisionlamp>
+  <entitydescription.vcenightvisionlamp>可切换明暗，用于对比夜视效果。</entitydescription.vcenightvisionlamp>
+  <vce.nightvision.ambient>允许夜视仪提高环境光</vce.nightvision.ambient>
+  <vce.nightvision.toggle>切换夜视仪</vce.nightvision.toggle>
+  <vce.nightvision.toggle.tooltip>佩戴夜视仪时，按此键在夜视和热成像、仅夜视、关闭之间切换。</vce.nightvision.toggle.tooltip>
+  <vce.nightvision.samplepoint>夜视采样点</vce.nightvision.samplepoint>
+  <vce.nightvision.samplepoint.tooltip>选择自动曝光采样范围的中心。</vce.nightvision.samplepoint.tooltip>
+  <vce.nightvision.samplepoint.cursor>鼠标位置</vce.nightvision.samplepoint.cursor>
+  <vce.nightvision.samplepoint.character>角色位置</vce.nightvision.samplepoint.character>
+  <vce.nightvision.targetbrightness>夜视目标亮度（-1 使用默认值）</vce.nightvision.targetbrightness>
 </infotexts>

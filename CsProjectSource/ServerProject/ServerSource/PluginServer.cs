@@ -7,6 +7,6 @@ public partial class VCEPlugin
 {
     public partial void InitProjectSpecific()
     {
-        
+
     }
 }
