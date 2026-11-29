@@ -5,6 +5,7 @@
   <Text file="%ModDir%/XML/English.xml" />
   <Item file="%ModDir%/XML/Items.xml" />
   <PluginInfo file="%ModDir%/PluginInfo.xml" />
+  <!--
   <Dependency identifier="VCELOCALTESTPKG" isoptional="true" order="Above" names="VCETESTPACK" />
   <FileGroup>
     <Conditional dependencies="VCELOCALTESTPKG" />
@@ -12,4 +13,5 @@
     <MagazinePrefab file="%ModDir%/.Test/MagazinePrefabs.xml" />
     <ArmorPrefab file="%ModDir%/.Test/ArmorPrefabs.xml" />
   </FileGroup>
+  -->
 </contentpackage>

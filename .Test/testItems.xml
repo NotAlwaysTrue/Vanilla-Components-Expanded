@@ -86,6 +86,7 @@
         <Containable items="flashlight" hide="false" itempos="22,-1" setactive="true" />
       </SubContainer>
     </ItemContainer>
+    <TrajectoryCalculator/>
     <aitarget sightrange="500" soundrange="500" fadeouttime="3" />
     <Quality>
       <QualityStat stattype="ExplosionRadius" value="0.1" />
