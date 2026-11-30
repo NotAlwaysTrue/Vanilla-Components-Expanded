@@ -15,6 +15,7 @@ Night vision renders for the local player while its switch is enabled and the co
 | --- | --- | --- | --- | --- | --- | --- |
 | Lighting | `AmbientBoost` | float | Minimum light-map intensity per RGB channel | 0–1 | `0.25` | Gated by the server setting |
 | Filter | `Color` | Color | Phosphor color and target luminance | `R,G,B,A` or empty | Omitted | RGB supplies the tint. Alpha sets the exposure target. Use `Color=""` to clear an inherited color |
+| Filter | `ColorFilterRatio` | float | Blend from scene colors to the phosphor tint | 0–1 | `1` | `0` preserves scene colors and `1` applies the full tint. Requires `Color`. Values outside the range are clamped |
 | Filter | `Gain` | float pair | Automatic brightness multiplier range | `min,max`, both finite and greater than zero, with `min <= max` | `6,16` | `1` is unity gain. Missing or invalid values use the default range |
 | Filter | `Noise` | float | Grain amplitude | Non-negative strength | `0.04` | Fixed per device |
 | Filter | `GrainSize` | float | Nominal grain size | 1–16 screen pixels | `1` | Two rotated grids reduce visible repetition |
@@ -44,7 +45,7 @@ Add `<Thermal />` inside `<NightVision>` to enable thermal rendering with the de
 
 - **Automatic exposure.** The GPU averages luminance samples within 50 world units of the selected sampling point, scaled by camera zoom. Choose `Cursor` or `Character` in the client settings. `Character` centers the sample on the controlled character's draw position and falls back to the cursor when the character has no drawable pose. Gain adapts smoothly within the configured range, decreasing faster over bright areas than it increases over dark areas.
 - **Target luminance.** The client setting **Night Vision Target Brightness** overrides the metering target on all devices. Values from `0` to `255` map to `0` to `1` before tone mapping, and the device's `Gain` range still bounds the result. Zero selects the minimum gain. The default `-1` uses the device's `Color` alpha or chooses the target from scene brightness when `Color` is omitted or empty.
-- **Color response.** With `Color`, the filter displays amplified luminance in the configured phosphor color and applies the configured grain, scanlines, vignette, and lens distortion. Omit `Color` to amplify the scene's RGB channels equally, limited by the brightest channel to preserve hue. The thermal overlay uses its own settings.
+- **Color response.** With `Color`, `ColorFilterRatio` blends the scene colors with the configured phosphor color. The exposure target, grain, scanlines, vignette, and lens distortion apply at every ratio. Omit `Color` to amplify the scene's RGB channels equally, limited by the brightest channel to preserve hue. The thermal overlay uses its own settings.
 - **Ambient light.** The client applies the brightness floor to the completed light map. This reveals detail inside dark hulls as well as outside. Set `AmbientBoost="0"` or disable **Allow night vision to raise ambient light** to amplify the available scene lighting. The vanilla character halo returns as soon as night vision is inactive. Normal scene lighting still goes through vanilla line-of-sight processing.
 - **Thermal overlay.** `Edge` draws a colored outline with a bright inner halo and a fainter outer halo. `Full` fills the silhouettes of targets and their worn equipment. The device refreshes the target list and mask at the configured rate. A cached mask follows camera movement between captures.
 - **Silhouettes.** The mask uses the native wearable layers and interpolated limb poses. Limbs retain their thermal coverage when the normal character draw hides them through a limb setting or worn item. The mask runs at half the scene dimensions with a maximum width or height of 1920 pixels.
@@ -54,10 +55,10 @@ Add `<Thermal />` inside `<NightVision>` to enable thermal rendering with the de
 
 ## Example
 
-Add this component alongside a head-slot `Wearable` to create green goggles with orange thermal edges.
+Add this component alongside a head-slot `Wearable` for a partial green tint with orange thermal edges.
 
 ```xml
-<NightVision AmbientBoost="0.25" Color="64,255,90,51"
+<NightVision AmbientBoost="0.25" Color="64,255,90,51" ColorFilterRatio="0.5"
              Noise="0.04" GrainSize="1" Scanline="0.04" ScanlineWidth="1">
   <Thermal Mode="Edge" LineColor="255,120,30,255" RefreshRate="20"
            LineThickness="2" />
@@ -72,4 +73,4 @@ The local test pack includes an example wearable. [Test item XML](../.Test/testI
 
 ## Notes
 
-The clients embed MGFX v8 effects built with MonoGame 3.7.1. Recompile the shader with 2MGFX using `/Profile:DirectX_11` for Windows and `/Profile:OpenGL` for Linux and macOS. The DirectX pixel input signature must match SpriteBatch's vertex output order (`SV_Position`, `COLOR0`, `TEXCOORD0`). If loading fails, the client logs the error. The fallback uses the game's monochrome effect for devices with a phosphor color and the brightness floor for brightness-only devices.
+The clients embed MGFX v8 effects built with MonoGame 3.7.1. Recompile the shader with 2MGFX using `/Profile:DirectX_11` for Windows and `/Profile:OpenGL` for Linux and macOS. The DirectX pixel input signature must match SpriteBatch's vertex output order (`SV_Position`, `COLOR0`, `TEXCOORD0`). If loading fails, the client logs the error. The fallback uses the game's monochrome effect for devices with a phosphor color and a positive `ColorFilterRatio`. Devices with no tint or a zero ratio use the brightness floor alone.

@@ -126,7 +126,7 @@
   <!--WHOT: 50, 50, 50, 255/200,200,200,255-->
   <!--BHOT: 200,200,200,200/0,0,0,255-->
   <Item identifier="vcenightvisionedge" name="VCE Night Vision Test - Thermal Edge" variantof="vcenightvisiontest">
-    <NightVision gain="2,12" ambientboost="0.0" noise="0.1" grainsize="1" scanline="0" scanlinewidth="2" vignette="0.0" lens="0">
+    <NightVision gain="2,16" ColorFilterRatio="0.3" color="90,180,180,150" ambientboost="0.0" noise="0.1" grainsize="1" scanline="0" scanlinewidth="2" vignette="0.0" lens="0">
       <Thermal mode="Edge" range="20000" linecolor="255,69,0,120" linethickness="2"
                strength="5" blend="1" refreshrate="40" maxtargets="16" showdead="false" />
     </NightVision>
