@@ -3,25 +3,37 @@ using Barotrauma.Items.Components;
 
 namespace VCE_APS
 {
+    [HarmonyPatch]
     internal static class APSPatches
     {
-        [HarmonyPatch(typeof(Projectile), nameof(Projectile.Shoot)), HarmonyPostfix]
-        static void ProjectileShootPostfix(Projectile __instance)
+        [HarmonyPatch(typeof(Projectile), nameof(Projectile.Use), typeof(Character), typeof(float)), HarmonyPostfix]
+        static void ProjectileUsePostfix(Projectile __instance, bool __result)
         {
-            if (__instance.Hitscan) { return; }
-            ActiveProtectionSystem.Projectiles.TryAdd(__instance.Item, true);
+            if (__result && !__instance.Hitscan)
+            {
+                ActiveProtectionSystem.TrackLaunch(__instance);
+            }
         }
 
-        [HarmonyPatch(typeof(Throwable), nameof(Throwable.SecondaryUse)), HarmonyPostfix]
-        static void ThrowablePostfix(Throwable __instance)
+        [HarmonyPatch(typeof(Throwable), nameof(Throwable.Update)), HarmonyPrefix]
+        static void ThrowableUpdatePrefix(bool ___midAir, out bool __state)
         {
-            ActiveProtectionSystem.Projectiles.TryAdd(__instance.Item, true);
+            __state = ___midAir;
+        }
+
+        [HarmonyPatch(typeof(Throwable), nameof(Throwable.Update)), HarmonyPostfix]
+        static void ThrowableUpdatePostfix(Throwable __instance, bool ___midAir, bool __state)
+        {
+            if (___midAir && !__state)
+            {
+                ActiveProtectionSystem.TrackLaunch(__instance);
+            }
         }
 
         [HarmonyPatch(typeof(Item), nameof(Item.Remove)), HarmonyPostfix]
-        public static void Item_Remove_Post(Item __instance)
+        static void ItemRemovePostfix(Item __instance)
         {
-            ActiveProtectionSystem.Projectiles.Remove(__instance);
+            ActiveProtectionSystem.Untrack(__instance);
         }
     }
 
@@ -29,7 +41,7 @@ namespace VCE_APS
     {
         public static void OnRoundEnded(GameSession gameSession)
         {
-            ActiveProtectionSystem.Projectiles.Clear();
+            ActiveProtectionSystem.ClearTrackedFlights();
         }
     }
 }
