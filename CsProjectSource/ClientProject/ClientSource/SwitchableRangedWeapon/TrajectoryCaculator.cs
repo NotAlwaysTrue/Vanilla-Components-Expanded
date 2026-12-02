@@ -43,10 +43,11 @@ namespace VCE_SRW
         public void DrawProjectileTrajectory(SpriteBatch spriteBatch, float duration = 2.0f, int thickness = 2)
         {
             RangedWeapon rawweapon = item.GetComponent<RangedWeapon>();
-            Projectile projectile = null;
+            Projectile? projectile;
             if (rawweapon is BackpackFedWeapon bfw)
             {
-                projectile = bfw.FindProjectile();
+                Item? projectileContainer = null;
+                projectile = bfw.FindProjectile(ref projectileContainer);
             }
             else if (rawweapon is SwitchableRangedWeapon srw)
             {

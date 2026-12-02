@@ -40,7 +40,7 @@ Let `SelfCount = allowedSelfContainerIndex.Count`; the number of backpack logica
 - otherwise -> `backpack.OwnInventory.Capacity`
 
 Total slots = `SelfCount + BagSlots`. The `CurrentSlotIndex` setter recomputes the limit from the currently equipped
-items and clamps the value, so equipping/removing a backpack returns the index to `0` automatically.
+items and resets an out-of-range selection to `0`.
 
 **Input**: this component handles the projectile key itself - pressing `SRW_SwitchKey` (default `F`) cycles
 `CurrentSlotIndex += 1`; the fire mode key (default `B`) is still handled by the base `SwitchableRangedWeapon`.
@@ -49,14 +49,23 @@ backpack slots use `SwitchableWeapon.SlotIndex#<i>` (falling back to the raw ind
 
 ## Projectile lookup (`FindProjectile`)
 
-- `CurrentSlotIndex < SelfCount`: read the weapon's own `OwnInventory.GetItemAt(allowedSelfContainerIndex[i])`
-  using the same rules as `SwitchableRangedWeapon` (a `Projectile` item directly, or a container holding rounds).
+- `CurrentSlotIndex < SelfCount`: search the weapon slot listed at `allowedSelfContainerIndex[CurrentSlotIndex]`
+  for a loose round or a container holding rounds.
 - Otherwise read from the backpack:
   - `UseAllBackpackAvailable = false`: use backpack slot `CurrentSlotIndex - SelfCount`, same rules as above;
-  - `UseAllBackpackAvailable = true`: `FindItem` the first item in the backpack that has a `Projectile`,
-    `Container != null` and `Condition > 0`.
+  - `UseAllBackpackAvailable = true`: search the whole backpack recursively for the first compatible round.
+    This includes loose rounds and loaded magazines inside other containers.
 - When `allowedProjectileTags` is non-empty the fetched ammo must carry at least one of those tags;
   with `checkMagCondition = true`, ammo or container `Condition <= 0` makes the lookup fail.
+
+### Virtualized magazines
+
+[Virtualized magazines](VirtualizedMagazine.md) work in the weapon's own slots, in selected backpack slots, and in
+whole-backpack mode. `allowedProjectileTags` checks the ammo at the top of the magazine. If the magazine is empty or its
+top round is incompatible, the search can use the next compatible source in the selected slot or backpack.
+
+Each projectile fired uses one round from the magazine, even with `TriggerOnUseOnContainer="false"`. A round with
+multiple hitscan rays still uses one round. `TriggerOnUseOnContainer` controls the magazine's optional `OnUse` effects.
 
 ## Example
 

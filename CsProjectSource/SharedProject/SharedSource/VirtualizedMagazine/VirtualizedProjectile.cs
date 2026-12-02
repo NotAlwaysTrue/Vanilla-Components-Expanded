@@ -24,6 +24,11 @@ namespace VCE_VirtualizedMagazine
         internal void ParseProjectileData(Identifier ammo) =>
             ParseProjectileData(ProjectilePrefab.Find(ammo), ammo);
 
+        internal void EnsureProjectileData(Identifier ammo)
+        {
+            if (ammoIdentifier != ammo) { ParseProjectileData(ammo); }
+        }
+
         /// <summary>
         /// Applies the parsed prefab to this component. Only values are copied here: the XML is parsed once per ammo
         /// type by <see cref="ProjectilePrefab"/>, and the stateful parts (attack, status effects) once per item.

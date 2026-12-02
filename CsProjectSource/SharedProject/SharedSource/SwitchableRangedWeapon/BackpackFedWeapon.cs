@@ -2,14 +2,15 @@ using Barotrauma;
 using Barotrauma.Items.Components;
 using Barotrauma.Networking;
 using Microsoft.Xna.Framework;
+using VCE_VirtualizedMagazine;
 
 namespace VCE_SRW
 {
     public partial class BackpackFedWeapon : SwitchableRangedWeapon
     {
-        private List<Identifier> allowedBackPackTags;
-        private List<Identifier> allowedProjectileTags;
-        private List<int> allowedSelfContainerIndex = [];
+        private readonly List<Identifier> allowedBackPackTags = [];
+        private readonly List<Identifier> allowedProjectileTags;
+        private readonly List<int> allowedSelfContainerIndex = [];
         private int currentslotindex;
 
         [InGameEditable, Serialize(0, IsPropertySaveable.Yes, alwaysUseInstanceValues: true)]
@@ -21,20 +22,10 @@ namespace VCE_SRW
             }
             set
             {
-                CharacterInventory ParentInv = item.ParentInventory as CharacterInventory;
-                Item targetItem = ParentInv?.GetItemInLimbSlot(InvSlotType.Bag);
-                int maxbackpackindex;
-                if (targetItem == null || (allowedBackPackTags.Count >= 0 && !targetItem.HasTag(allowedBackPackTags)))
-                {
-                    maxbackpackindex = 0;
-                }
-                else
-                {
-                    maxbackpackindex = targetItem.OwnInventory.Capacity;
-                }
-                maxbackpackindex = UseAllBackpackAvailable ? 1 : maxbackpackindex;
-                int slotindexmax = allowedSelfContainerIndex.Count + maxbackpackindex - 1;
-                currentslotindex = value > slotindexmax ? 0 : value;
+                ItemInventory? backpack = GetBackpackInventory();
+                int backpackSlots = backpack == null ? 0 : UseAllBackpackAvailable ? 1 : backpack.Capacity;
+                int slotCount = allowedSelfContainerIndex.Count + backpackSlots;
+                currentslotindex = value >= 0 && value < slotCount ? value : 0;
             }
         }
 
@@ -125,14 +116,24 @@ namespace VCE_SRW
             {
                 ApplyStatusEffects(ActionType.OnFailure, 1.0f, character);
             }
-            Item OnUseTarget = null;
             for (int i = 0; i < ProjectileCount; i++)
             {
-                Projectile projectile = FindProjectile(ref OnUseTarget, TriggerOnUseOnContainer);
+                Item? onUseTarget = null;
+                Projectile? projectile = FindProjectile(ref onUseTarget, TriggerOnUseOnContainer);
                 if (projectile == null)
                 {
-                    LastProjectile = null;
-                    return false;
+                    if (i == 0)
+                    {
+                        LastProjectile = null;
+                        return false;
+                    }
+                    break;
+                }
+
+                VirtualizedMagazine? magazine = GetVirtualizedMagazine(projectile);
+                if (magazine != null && projectile is VirtualizedProjectile virtualProjectile)
+                {
+                    virtualProjectile.EnsureProjectileData(magazine.TopIdentifier);
                 }
 
                 projectile.Spread += ProjectileSpreadModifier;
@@ -175,20 +176,22 @@ namespace VCE_SRW
                 }
                 projectile.Item.body.Dir = Item.body.Dir;
                 projectile.Shoot(character, character.AnimController.AimSourceSimPos, barrelPos, rotation + spread, ignoredBodies: ignoredBodies.ToList(), createNetworkEvent: false, damageMultiplier, LaunchImpulse);
-                projectile.Item.GetComponent<Rope>()?.Attach(Item, projectile.Item);
-                if (projectile.Item.body != null)
+                if (magazine != null)
                 {
-                    if (i == 0)
+                    if (i == 0) { ApplyRecoil(rotation + spread); }
+                    magazine.Use(deltaTime, character);
+                }
+                else
+                {
+                    projectile.Item.GetComponent<Rope>()?.Attach(Item, projectile.Item);
+                    if (projectile.Item.body != null)
                     {
-                        Item.body.ApplyLinearImpulse(new Vector2((float)Math.Cos(projectile.Item.body.Rotation), (float)Math.Sin(projectile.Item.body.Rotation)) * Item.body.Mass * -50.0f, maxVelocity: NetConfig.MaxPhysicsBodyVelocity);
+                        if (i == 0) { ApplyRecoil(projectile.Item.body.Rotation); }
+                        projectile.Item.body.ApplyTorque(projectile.Item.body.Mass * degreeOfFailure * 20.0f * projectile.GetSpreadFromPool());
                     }
-                    projectile.Item.body.ApplyTorque(projectile.Item.body.Mass * degreeOfFailure * 20.0f * projectile.GetSpreadFromPool());
+                    Item.RemoveContained(projectile.Item);
                 }
-                Item.RemoveContained(projectile.Item);
-                if (OnUseTarget != null)
-                {
-                    OnUseTarget.ApplyStatusEffects(ActionType.OnUse, 1.0f);
-                }
+                onUseTarget?.ApplyStatusEffects(ActionType.OnUse, 1.0f);
                 LastProjectile = projectile;
             }
 
@@ -204,82 +207,91 @@ namespace VCE_SRW
 
         partial void LaunchProjSpecific();
 
-        public Projectile FindProjectile(ref Item projectileContainer, bool triggerOnUseOnContainers = false)
+        private void ApplyRecoil(float rotation)
         {
-            ItemInventory targetInv;
-            if (CurrentSlotIndex < allowedSelfContainerIndex.Count)
+            Vector2 direction = new(MathF.Cos(rotation), MathF.Sin(rotation));
+            Item.body.ApplyLinearImpulse(direction * Item.body.Mass * -50.0f, maxVelocity: NetConfig.MaxPhysicsBodyVelocity);
+        }
+
+        private ItemInventory? GetBackpackInventory()
+        {
+            Item? backpack = (item.ParentInventory as CharacterInventory)?.GetItemInLimbSlot(InvSlotType.Bag);
+            return backpack?.HasTag(allowedBackPackTags) == true ? backpack.OwnInventory : null;
+        }
+
+        public Projectile? FindProjectile(ref Item? projectileContainer, bool triggerOnUseOnContainers = false)
+        {
+            projectileContainer = null;
+            int backpackSlot = CurrentSlotIndex - allowedSelfContainerIndex.Count;
+            if (backpackSlot < 0)
             {
-                targetInv = item.OwnInventory;
-            }
-            else
-            {
-                CharacterInventory ParentInv = item.ParentInventory as CharacterInventory;
-                Item targetItem = ParentInv?.GetItemInLimbSlot(InvSlotType.Bag);
-                if (targetItem == null) { return null; }
-                if (allowedBackPackTags.Count >= 0 && !targetItem.HasTag(allowedBackPackTags)) { return null; }
-                targetInv = targetItem.OwnInventory;
+                return FindSlotProjectile(item.OwnInventory, allowedSelfContainerIndex[CurrentSlotIndex],
+                    ref projectileContainer, triggerOnUseOnContainers);
             }
 
-            if (targetInv == null) { return null; }
-
-            Item projectileitem = null;
-            if (targetInv == item.OwnInventory)
+            ItemInventory? backpack = GetBackpackInventory();
+            if (!UseAllBackpackAvailable)
             {
-                Item slotItem = targetInv.GetItemAt(CurrentSlotIndex);
-                if (slotItem?.GetComponent<Projectile>() != null)
-                {
-                    if ((slotItem.Condition <= 0 && checkMagCondition) || (allowedProjectileTags.Count > 0 && !slotItem.HasTag(allowedProjectileTags))) { return null; }
-                    return slotItem.GetComponent<Projectile>();
-                }
-                else if (slotItem?.ownInventory != null)
-                {
-                    projectileitem = slotItem.ownInventory.FindItem(i => i.GetComponent<Projectile>() != null && i.Container != null && i.Condition > 0, true);
-                    if (projectileitem == null) { return null; }
-                    if (checkMagCondition && (projectileitem.Container.Condition <= 0)) { return null; }
-                    if (allowedProjectileTags.Count > 0 && !projectileitem.HasTag(allowedProjectileTags)) { return null; }
+                return FindSlotProjectile(backpack, backpackSlot, ref projectileContainer, triggerOnUseOnContainers);
+            }
 
-                    if (triggerOnUseOnContainers && slotItem.Condition > 0.0f)
-                    {
-                        projectileContainer = slotItem.GetComponent<ItemContainer>()?.Item;
-                    }
-                    return projectileitem.GetComponent<Projectile>();
-                }
-            }
-            else if (UseAllBackpackAvailable == false)
+            Projectile? projectile = backpack?.FindItem(IsUsableContainedProjectile, recursive: true)?.GetComponent<Projectile>();
+            if (triggerOnUseOnContainers && projectile?.Item.ParentInventory?.Owner is Item container)
             {
-                Item slotItem = targetInv.GetItemAt(CurrentSlotIndex - allowedSelfContainerIndex.Count);
-                if (slotItem?.GetComponent<Projectile>() != null)
-                {
-                    if ((slotItem.Condition <= 0 && checkMagCondition) || (allowedProjectileTags.Count > 0 && !slotItem.HasTag(allowedProjectileTags))) { return null; }
-                    return slotItem.GetComponent<Projectile>();
-                }
-                else if (slotItem?.ownInventory != null)
-                {
-                    projectileitem = slotItem.ownInventory.FindItem(i => i.GetComponent<Projectile>() != null && i.Container != null && i.Condition > 0, true);
-                    if (projectileitem == null) { return null; }
-                    if (checkMagCondition && (projectileitem.Container.Condition <= 0)) { return null; }
-                    if (allowedProjectileTags.Count > 0 && !projectileitem.HasTag(allowedProjectileTags)) { return null; }
+                projectileContainer = container.GetComponent<ItemContainer>()?.Item;
+            }
+            return projectile;
+        }
 
-                    if (triggerOnUseOnContainers && slotItem.Condition > 0.0f)
-                    {
-                        projectileContainer = slotItem.GetComponent<ItemContainer>()?.Item;
-                    }
-                    return projectileitem.GetComponent<Projectile>();
-                }
-            }
-            else
+        private Projectile? FindSlotProjectile(ItemInventory? inventory, int slotIndex, ref Item? projectileContainer,
+            bool triggerOnUseOnContainers)
+        {
+            if (inventory == null) { return null; }
+
+            foreach (Item slotItem in inventory.GetItemsAt(slotIndex))
             {
-                projectileitem = targetInv.FindItem(i => i.GetComponent<Projectile>() != null && i.Container != null && i.Condition > 0, true);
-                if (projectileitem == null) { return null; }
-                if (triggerOnUseOnContainers && projectileitem.Condition > 0.0f)
+                if (IsUsableProjectile(slotItem, requireContainer: false)) { return slotItem.GetComponent<Projectile>(); }
+
+                Projectile? projectile = slotItem.OwnInventory?.FindItem(IsUsableContainedProjectile, recursive: true)?.GetComponent<Projectile>();
+                if (projectile == null) { continue; }
+
+                Item container = GetVirtualizedMagazine(projectile)?.Item ?? slotItem;
+                if (triggerOnUseOnContainers && container.Condition > 0.0f)
                 {
-                    projectileContainer = projectileitem.Container?.GetComponent<ItemContainer>()?.Item;
+                    projectileContainer = container.GetComponent<ItemContainer>()?.Item;
                 }
-                if (allowedProjectileTags.Count > 0 && !projectileitem.HasTag(allowedProjectileTags)) { return null; }
-                if (checkMagCondition && projectileitem.Container.Condition <= 0) { return null; }
-                return projectileitem.GetComponent<Projectile>();
+                return projectile;
             }
+
             return null;
+        }
+
+        private static VirtualizedMagazine? GetVirtualizedMagazine(Projectile projectile) =>
+            projectile is VirtualizedProjectile && projectile.Item.ParentInventory?.Owner is Item owner &&
+            owner.GetComponent<VirtualizedMagazine>() is { } magazine && projectile.Item.ParentInventory == magazine.Inventory
+                ? magazine : null;
+
+        private bool IsUsableContainedProjectile(Item projectileItem) => IsUsableProjectile(projectileItem, requireContainer: true);
+
+        private bool IsUsableProjectile(Item projectileItem, bool requireContainer)
+        {
+            if (projectileItem.GetComponent<Projectile>() is not { } projectile) { return false; }
+
+            if (projectile is VirtualizedProjectile)
+            {
+                VirtualizedMagazine? magazine = GetVirtualizedMagazine(projectile);
+                if (magazine == null || projectileItem.body == null || (checkMagCondition && magazine.Item.Condition <= 0)) { return false; }
+
+                Identifier ammo = magazine.TopIdentifier;
+                return !ammo.IsEmpty && ProjectilePrefab.Find(ammo) != ProjectilePrefab.Empty &&
+                    (allowedProjectileTags.Count == 0 || ItemPrefab.FindByIdentifier(ammo) is ItemPrefab prefab &&
+                        VirtualizedMagazine.PrefabHasTag(prefab, allowedProjectileTags));
+            }
+
+            Item? container = projectileItem.Container;
+            if (requireContainer && (container == null || projectileItem.Condition <= 0 || checkMagCondition && container.Condition <= 0)) { return false; }
+            if (checkMagCondition && projectileItem.Condition <= 0) { return false; }
+            return allowedProjectileTags.Count == 0 || projectileItem.HasTag(allowedProjectileTags);
         }
     }
 }
