@@ -82,4 +82,92 @@
   <vce.nightvision.samplepoint.cursor>Cursor</vce.nightvision.samplepoint.cursor>
   <vce.nightvision.samplepoint.character>Character</vce.nightvision.samplepoint.character>
   <vce.nightvision.targetbrightness>Night Vision Target Brightness (-1 for Default)</vce.nightvision.targetbrightness>
+
+  <entityname.vcefcs>Fire Control System (FCS)</entityname.vcefcs>
+  <entitydescription.vcefcs>Integrated sonar target tracking, hardpoint munition control, datalink missile retargeting, and cross-outpost strike planning.</entitydescription.vcefcs>
+  <vce.fcs.weaponscontrol>Weapons Control</vce.fcs.weaponscontrol>
+  <vce.fcs.weaponscontrolhint>Select a target on the sonar screen, then click a munition to launch and assign the target</vce.fcs.weaponscontrolhint>
+  <vce.fcs.nohardpoints>No weapon hardpoints connected</vce.fcs.nohardpoints>
+  <vce.fcs.online>ONLINE</vce.fcs.online>
+  <vce.fcs.offline>OFFLINE</vce.fcs.offline>
+  <vce.fcs.sonarpowerswitchtip>Toggle Active / Passive sonar mode</vce.fcs.sonarpowerswitchtip>
+  <vce.fcs.poweronline>POWER: ONLINE</vce.fcs.poweronline>
+  <vce.fcs.poweroffline>NO POWER</vce.fcs.poweroffline>
+  <vce.fcs.sonaractive>SONAR: ACTIVE</vce.fcs.sonaractive>
+  <vce.fcs.sonarpassive>SONAR: PASSIVE</vce.fcs.sonarpassive>
+  <vce.fcs.trackingmodetip>Switch tracking mode: SRC = Normal omnidirectional, TRK = Directional</vce.fcs.trackingmodetip>
+  <vce.fcs.modenormal>NORMAL</vce.fcs.modenormal>
+  <vce.fcs.modedirectional>DIRECTIONAL</vce.fcs.modedirectional>
+  <vce.fcs.sonarscaleknobtip>Drag, scroll, or click the knob to adjust sonar scale</vce.fcs.sonarscaleknobtip>
+  <vce.fcs.selecttargetprefix>Target</vce.fcs.selecttargetprefix>
+  <vce.fcs.selecttargetnone>Select Target: None</vce.fcs.selecttargetnone>
+  <vce.fcs.selecttargethint>Click a contact on sonar or Targets List</vce.fcs.selecttargethint>
+  <vce.fcs.opentargetmenu>Open Target Menu</vce.fcs.opentargetmenu>
+  <vce.fcs.opentargetmenutip>Inspect selected target and launch or reassign datalink munitions</vce.fcs.opentargetmenutip>
+  <vce.fcs.targetslist>Targets List</vce.fcs.targetslist>
+  <vce.fcs.targetslistclickhint>Click to open Target Menu</vce.fcs.targetslistclickhint>
+  <vce.fcs.notargets>No contacts in sonar range</vce.fcs.notargets>
+  <vce.fcs.opencrossoutpostmenu>Open Cross Outpost Strike Menu</vce.fcs.opencrossoutpostmenu>
+  <vce.fcs.opencrossoutpostmenutip>Plan a long-range strike across campaign map passages</vce.fcs.opencrossoutpostmenutip>
+  <vce.fcs.fireonclicbadge>ARMED</vce.fcs.fireonclicbadge>
+  <vce.fcs.retargetbadge>RETARGET</vce.fcs.retargetbadge>
+  <vce.fcs.retargetmode>DATALINK RETARGET</vce.fcs.retargetmode>
+  <vce.fcs.retargethint>Click a new target to reassign (RMB cancel)</vce.fcs.retargethint>
+  <vce.fcs.retargetcancelled>Datalink retarget cancelled</vce.fcs.retargetcancelled>
+  <vce.fcs.retargetedprefix>Retargeted</vce.fcs.retargetedprefix>
+  <vce.fcs.retargetfailed>Retarget failed</vce.fcs.retargetfailed>
+  <vce.fcs.nodatalink>Munition has no datalink</vce.fcs.nodatalink>
+  <vce.fcs.datalinkcapable>Datalink capable (in-flight retargeting)</vce.fcs.datalinkcapable>
+  <vce.fcs.clicktofireat>Click to launch at</vce.fcs.clicktofireat>
+  <vce.fcs.clicktoretarget>Click to reassign selected datalink munition to this target</vce.fcs.clicktoretarget>
+  <vce.fcs.selecttargetfirst>Select a target on sonar or Targets List first</vce.fcs.selecttargetfirst>
+  <vce.fcs.munitionnotready>Munition not ready or depleted</vce.fcs.munitionnotready>
+  <vce.fcs.launchedprefix>Launched</vce.fcs.launchedprefix>
+  <vce.fcs.launchfailed>Launch rejected</vce.fcs.launchfailed>
+  <vce.fcs.targetmenu>Target Menu</vce.fcs.targetmenu>
+  <vce.fcs.targettype>Type</vce.fcs.targettype>
+  <vce.fcs.targetrange>Range</vce.fcs.targetrange>
+  <vce.fcs.targetbearing>Bearing</vce.fcs.targetbearing>
+  <vce.fcs.targetspeed>Speed</vce.fcs.targetspeed>
+  <vce.fcs.targetdetails>Details</vce.fcs.targetdetails>
+  <vce.fcs.hostile>Hostile</vce.fcs.hostile>
+  <vce.fcs.friendly>Friendly</vce.fcs.friendly>
+  <vce.fcs.sectionattack>Attack Target (Click Munition to Launch)</vce.fcs.sectionattack>
+  <vce.fcs.sectionretarget>Datalink Update Target (In-Flight Munitions)</vce.fcs.sectionretarget>
+  <vce.fcs.nodatalinkmunitions>No active datalink munitions in flight</vce.fcs.nodatalinkmunitions>
+  <vce.fcs.trackingthis>Tracking this target</vce.fcs.trackingthis>
+  <vce.fcs.retargetaction>Reassign</vce.fcs.retargetaction>
+  <vce.fcs.crossoutposttitle>Cross Outpost Strike Planner</vce.fcs.crossoutposttitle>
+  <vce.fcs.centermap>Center Map</vce.fcs.centermap>
+  <vce.fcs.mapselecthint>Click destination outpost on map · Drag to pan · Scroll to zoom</vce.fcs.mapselecthint>
+  <vce.fcs.nocampaignmap>No active campaign map available</vce.fcs.nocampaignmap>
+  <vce.fcs.selectstrikemunition>Munition Selection (Cross-Outpost Capable)</vce.fcs.selectstrikemunition>
+  <vce.fcs.nostrikemunitions>No cross-outpost capable munitions available</vce.fcs.nostrikemunitions>
+  <vce.fcs.maxrangeabbr>Max Passages</vce.fcs.maxrangeabbr>
+  <vce.fcs.speedabbr>Speed</vce.fcs.speedabbr>
+  <vce.fcs.origin>Origin</vce.fcs.origin>
+  <vce.fcs.destination>Destination</vce.fcs.destination>
+  <vce.fcs.selectonmap>Select on map</vce.fcs.selectonmap>
+  <vce.fcs.none>None</vce.fcs.none>
+  <vce.fcs.targetpassages>Target Passages</vce.fcs.targetpassages>
+  <vce.fcs.passagesperworkshift>Passages / Workshift</vce.fcs.passagesperworkshift>
+  <vce.fcs.maxstrikepassages>Max Strike Passages</vce.fcs.maxstrikepassages>
+  <vce.fcs.eta>Estimated Arrival</vce.fcs.eta>
+  <vce.fcs.workshifts>workshifts</vce.fcs.workshifts>
+  <vce.fcs.selectdestinationhint>Select a destination node on the map</vce.fcs.selectdestinationhint>
+  <vce.fcs.unreachable>Destination unreachable</vce.fcs.unreachable>
+  <vce.fcs.exceedsmaxpassages>Exceeds missile max strike passages</vce.fcs.exceedsmaxpassages>
+  <vce.fcs.invalidspeed>Invalid munition speed</vce.fcs.invalidspeed>
+  <vce.fcs.strikeready>Route and munition verified — Ready to launch</vce.fcs.strikeready>
+  <vce.fcs.launchcrossoutpost>Launch Cross-Outpost Strike</vce.fcs.launchcrossoutpost>
+  <vce.fcs.strikelaunched>Cross-outpost strike launched</vce.fcs.strikelaunched>
+  <vce.fcs.close>Close</vce.fcs.close>
+  <vce.fcs.kind.creature>Creature</vce.fcs.kind.creature>
+  <vce.fcs.kind.submarine>Submarine</vce.fcs.kind.submarine>
+  <vce.fcs.kind.structure>Structure</vce.fcs.kind.structure>
+  <vce.fcs.kind.outpost>Outpost</vce.fcs.kind.outpost>
+  <vce.fcs.kind.beacon>Beacon</vce.fcs.kind.beacon>
+  <vce.fcs.kind.munition>Munition</vce.fcs.kind.munition>
+  <vce.fcs.kind.coordinate>Coordinate</vce.fcs.kind.coordinate>
+  <vce.fcs.kind.unknown>Unknown</vce.fcs.kind.unknown>
 </infotexts>
