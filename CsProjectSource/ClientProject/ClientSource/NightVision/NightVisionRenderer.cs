@@ -7,11 +7,11 @@ internal static class NightVisionRenderer
 {
     private const float MeterRadius = 50f;
 
-    private readonly record struct Settings(Color? PhosphorColor, Vector2 Gain, float Noise, float GrainSize,
+    private readonly record struct Settings(Color? PhosphorColor, float ColorFilterRatio, Vector2 Gain, float Noise, float GrainSize,
         float Scanline, float ScanlineWidth, float Vignette, float Lens, float Ambient,
         ThermalSettings? Thermal)
     {
-        internal Settings(NightVision nv) : this(nv.Color, nv.Gain,
+        internal Settings(NightVision nv) : this(nv.Color, nv.ColorFilterRatio, nv.Gain,
             nv.Noise, ClampWidth(nv.GrainSize, 1f, 16f, 1f), nv.Scanline, ClampWidth(nv.ScanlineWidth, 0.5f, 12f, 1f),
             nv.Vignette, nv.Lens, nv.AmbientBoost, NightVision.ThermalEnabled ? nv.Thermal : null)
         { }
@@ -96,7 +96,7 @@ internal static class NightVisionRenderer
     {
         var scene = screen.renderTargetFinal;
         if (activeDevice == null || effect == null) return scene;
-        if (fallback && !settings.PhosphorColor.HasValue) return scene;
+        if (fallback && (!settings.PhosphorColor.HasValue || settings.ColorFilterRatio == 0f)) return scene;
         var graphics = batch.GraphicsDevice;
         var viewport = graphics.Viewport;
         var view = new Rectangle(0, 0, scene.Width, scene.Height);
@@ -117,6 +117,7 @@ internal static class NightVisionRenderer
             parameters["GrainSeed"].SetValue(GrainSeed(Timing.TotalTimeUnpaused));
             parameters["PhosphorColor"].SetValue(settings.PhosphorColor.GetValueOrDefault().ToVector3());
             parameters["UsePhosphorColor"].SetValue(settings.PhosphorColor.HasValue ? 1f : 0f);
+            parameters["ColorFilterRatio"].SetValue(settings.ColorFilterRatio);
             parameters["Noise"].SetValue(settings.Noise);
             parameters["GrainSize"].SetValue(settings.GrainSize);
             parameters["Scanline"].SetValue(settings.Scanline);

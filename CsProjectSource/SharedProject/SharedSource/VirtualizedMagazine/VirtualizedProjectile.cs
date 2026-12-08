@@ -24,6 +24,11 @@ namespace VCE_VirtualizedMagazine
         internal void ParseProjectileData(Identifier ammo) =>
             ParseProjectileData(ProjectilePrefab.Find(ammo), ammo);
 
+        internal void EnsureProjectileData(Identifier ammo)
+        {
+            if (ammoIdentifier != ammo) { ParseProjectileData(ammo); }
+        }
+
         /// <summary>
         /// Applies the parsed prefab to this component. Only values are copied here: the XML is parsed once per ammo
         /// type by <see cref="ProjectilePrefab"/>, and the stateful parts (attack, status effects) once per item.
@@ -250,8 +255,9 @@ namespace VCE_VirtualizedMagazine
         {
             List<HitscanResult> rayHits = new List<HitscanResult>();
 
-            bool CanHitLimb(Fixture fixture)
+            bool CanHitCharacterBody(Fixture fixture)
             {
+                if (fixture.Body.UserData is Character character) { return character.Submarine == submarine; }
                 if (fixture.Body.UserData is not Limb limb) { return true; }
                 if (limb.character?.Submarine != submarine) { return false; }
 #if SERVER
@@ -281,7 +287,7 @@ namespace VCE_VirtualizedMagazine
                 }
                 if (fixture.Body.UserData is VineTile) { return true; }
                 if (fixture.CollidesWith == Category.None) { return true; }
-                if (!CanHitLimb(fixture)) { return true; }
+                if (!CanHitCharacterBody(fixture)) { return true; }
                 if (fixture.Body.UserData as string == "ruinroom" || fixture.Body.UserData is Hull || fixture.UserData is Hull) { return true; }
 
                 if (submarine != null)
@@ -333,7 +339,7 @@ namespace VCE_VirtualizedMagazine
 
                 if (fixture.Body.UserData is VineTile) { return -1; }
                 if (fixture.CollidesWith == Category.None && fixture.CollisionCategories != Physics.CollisionLagCompensationBody) { return -1; }
-                if (!CanHitLimb(fixture)) { return -1; }
+                if (!CanHitCharacterBody(fixture)) { return -1; }
                 if (fixture.Body.UserData is Item hitItem)
                 {
                     if (hitItem.Condition <= 0) { return -1; }
@@ -390,7 +396,8 @@ namespace VCE_VirtualizedMagazine
         {
             if (User != null && User.Removed) { User = null; }
             if (IgnoredBodies != null && IgnoredBodies.Contains(target.Body)) { return false; }
-            if (target.CollisionCategories == Physics.CollisionCharacter && target.Body.UserData is Character) { return false; }
+            if (ShouldIgnoreCharacterFixture(target)) { return false; }
+            if (target.Body.UserData is Character colliderOwner && ShouldIgnoreCharacterCollision(colliderOwner)) { return false; }
 
             bool isAuthoritative = GameMain.NetworkMember == null || GameMain.NetworkMember.IsServer;
             Character character = null;

@@ -45,6 +45,7 @@ sampler Exposure : register(s2) = sampler_state
 float2 Pixel, MeterUv, MeterRadiusUv, ExposureRange;
 float Noise, GrainSize, Scanline, ScanlineWidth, Vignette, Lens, Thermal;
 float ExposureDeltaTime, MeterTargetLuminance, UsePhosphorColor, ThermalLineThickness, ThermalFill;
+float ColorFilterRatio;
 float3 ThermalUvX, ThermalUvY;
 float3 PhosphorColor, LineColor, GrainSeed;
 static const float LowLightStart = 2.584962501; // log2(6)
@@ -160,6 +161,7 @@ float4 NightPixel(float4 position : SV_Position, float4 color : COLOR0, float2 u
     float r2 = dot(center, center);
     float2 sampleUV = lensUv(center, r2);
     float3 sceneColor = SAMPLE_SCENE(sampleUV).rgb;
+    float peak = max(max(sceneColor.r, sceneColor.g), sceneColor.b);
     float ev = readExposure();
     float gain = min(exp2(ev), 3.402823466e38);
     float lowLight = smoothstep(LowLightStart, LowLightEnd, ev);
@@ -167,12 +169,18 @@ float4 NightPixel(float4 position : SV_Position, float4 color : COLOR0, float2 u
     float3 result;
     [branch] if (UsePhosphorColor > 0)
     {
-        result = phosphorIntensity(luminance(sceneColor), gain, lowLight, r2, uv) * PhosphorColor;
+        float3 filterColor = PhosphorColor;
+        [branch] if (ColorFilterRatio < 1)
+        {
+            // Normalize scene RGB so both colors use the same amplified intensity and grain.
+            float3 sceneHue = peak > 0 ? sceneColor / peak : float3(1, 1, 1);
+            filterColor = lerp(sceneHue, PhosphorColor, ColorFilterRatio);
+        }
+        result = phosphorIntensity(luminance(sceneColor), gain, lowLight, r2, uv) * filterColor;
     }
     else
     {
         // Limit the common multiplier before clipping any channel, preserving the scene hue.
-        float peak = max(max(sceneColor.r, sceneColor.g), sceneColor.b);
         result = sceneColor * min(gain, rcp(max(peak, 1e-6)));
     }
     if (Thermal > 0)

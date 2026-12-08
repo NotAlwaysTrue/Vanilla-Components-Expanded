@@ -1,16 +1,31 @@
 using Barotrauma;
 using Barotrauma.Items.Components;
+using FarseerPhysics;
+using FarseerPhysics.Dynamics;
 using Microsoft.Xna.Framework;
 
 namespace VCE_APS
 {
     public partial class ActiveProtectionSystem : Powered
     {
-        public static Dictionary<Item, bool> Projectiles = [];
+        private const float DefaultMinSpeed = 10f;
+        private const float DefaultMaxSpeed = 50f;
+        private static readonly Dictionary<Item, Flight> TrackedFlights = [];
 
-        private Explosion explosion;
+        private sealed class Flight(ItemComponent component)
+        {
+            public readonly HashSet<ActiveProtectionSystem> CheckedBy = [];
+
+            public bool IsAirborne => component switch
+            {
+                Projectile projectile => projectile.IsActive && !projectile.IsStuckToTarget,
+                Throwable throwable => throwable.midAir,
+                _ => false
+            };
+        }
+
+        private readonly Explosion? explosion;
         private bool isOn;
-        private Dictionary<Item, bool> LastCheckedTargets = [];
 
         [Serialize(100f, IsPropertySaveable.Yes, alwaysUseInstanceValues: true)]
         public float Range { get; set; }
@@ -18,10 +33,10 @@ namespace VCE_APS
         [Serialize(1f, IsPropertySaveable.Yes, alwaysUseInstanceValues: true)]
         public float Probility { get; set; }
 
-        [Serialize(50f, IsPropertySaveable.Yes, alwaysUseInstanceValues: true)]
+        [Serialize(DefaultMaxSpeed, IsPropertySaveable.Yes, alwaysUseInstanceValues: true)]
         public float MaxSpeed { get; set; }
 
-        [Serialize(10f, IsPropertySaveable.Yes, alwaysUseInstanceValues: true)]
+        [Serialize(DefaultMinSpeed, IsPropertySaveable.Yes, alwaysUseInstanceValues: true)]
         public float MinSpeed { get; set; }
 
         [Serialize(0f, IsPropertySaveable.Yes, alwaysUseInstanceValues: true)]
@@ -67,8 +82,8 @@ namespace VCE_APS
         public ActiveProtectionSystem(Item item, ContentXElement element)
             : base(item, element)
         {
-            MaxSpeed = element.GetAttributeFloat("maxspeed", 0);
-            MinSpeed = element.GetAttributeFloat("minspeed", 100);
+            MaxSpeed = element.GetAttributeFloat("maxspeed", DefaultMaxSpeed);
+            MinSpeed = element.GetAttributeFloat("minspeed", DefaultMinSpeed);
             MinSize = element.GetAttributeVector2("minsize", new Vector2(0, 0));
             MaxSize = element.GetAttributeVector2("maxsize", new Vector2(1000, 1000));
             MinMass = element.GetAttributeFloat("minmass", 0);
@@ -93,32 +108,61 @@ namespace VCE_APS
             }
         }
 
+        internal static void TrackLaunch(ItemComponent component)
+        {
+            if (component.Item is { Removed: false, IsInRemoveQueue: false } target)
+            {
+                TrackedFlights[target] = new Flight(component);
+            }
+        }
+
+        internal static void Untrack(Item item) => TrackedFlights.Remove(item);
+
+        internal static void ClearTrackedFlights() => TrackedFlights.Clear();
+
         public override void Update(float deltaTime, Camera cam)
         {
             base.Update(deltaTime, cam);
-            if (LastCheckedTargets.Count > 10) { LastCheckedTargets.Clear(); }
-            if (Item.Condition <= 0) { return; }
-            if (!IsOn) { return; }
+            if (Item.Condition <= 0 || !IsOn || TrackedFlights.Count == 0) { return; }
             if (!FunctionInInventory && Item.IsContained) { return; }
-            foreach (Item target in Projectiles.ToDictionary().Keys)
-            {
-                if (LastCheckedTargets.TryGetValue(target, out bool __)) { continue; }
-                if (target.Removed || target.IsContained) { continue; }
-                if ((target.WorldPosition - Item.WorldPosition).Length() > Range) { continue; }
-                float targetsize = target.body.GetSize().Length();
-                if (targetsize < MinSize.Length() || targetsize > MaxSize.Length()) { continue; }
-                if (target.Speed < MinSpeed || target.Speed > MaxSpeed) { continue; }
-                if (target.body.Mass < MinMass || target.body.Mass > MaxMass) { continue; }
-                if (!IsApproaching(target.WorldPosition, target.body.LinearVelocity, Item.WorldPosition, Item.body.LinearVelocity) && InterceptOnlyApproaching) { continue; }
-                if (Submarine.CheckVisibility(item.SimPosition, target.SimPosition) != null) { continue; }
 
-                LastCheckedTargets[target] = true;
+            Entity origin = Item.GetRootInventoryOwner();
+            Vector2 originPosition = origin.WorldPosition;
+            Vector2 originVelocity = GetWorldVelocity(origin);
+            Body? originBody = (origin as Item)?.body?.FarseerBody;
+            float minSize = MinSize.Length();
+            float maxSize = MaxSize.Length();
+
+            // Target status effects can remove or launch other items during this scan.
+            foreach (var (target, flight) in TrackedFlights.ToArray())
+            {
+                if (!TrackedFlights.TryGetValue(target, out var currentFlight) || currentFlight != flight) { continue; }
+                if (target is not { Removed: false, IsContained: false, IsInRemoveQueue: false, body: { PhysEnabled: true } targetBody }
+                    || !flight.IsAirborne)
+                {
+                    Untrack(target);
+                    continue;
+                }
+                if (target == Item || target == origin || flight.CheckedBy.Contains(this)) { continue; }
+
+                Vector2 targetPosition = target.WorldPosition;
+                Vector2 displacement = targetPosition - originPosition;
+                if (displacement.Length() > Range) { continue; }
+                float targetSize = targetBody.GetSize().Length();
+                if (targetSize < minSize || targetSize > maxSize) { continue; }
+                float speed = targetBody.LinearVelocity.Length();
+                if (speed < MinSpeed || speed > MaxSpeed) { continue; }
+                if (targetBody.Mass < MinMass || targetBody.Mass > MaxMass) { continue; }
+                if (InterceptOnlyApproaching && Vector2.Dot(displacement, GetWorldVelocity(target) - originVelocity) >= 0) { continue; }
+                if (!HasClearPath(originPosition, origin.Submarine, originBody, targetPosition, target.Submarine, targetBody.FarseerBody)) { continue; }
+
+                flight.CheckedBy.Add(this);
 
                 Item.Use(deltaTime);
 
                 if (CreateExplosionsOnIntercept)
                 {
-                    explosion?.Explode(target.WorldPosition, Item);
+                    explosion?.Explode(targetPosition, Item);
                 }
 
                 if (Rand.GetRNG(Rand.RandSync.ServerAndClient).NextSingle() > Probility) { continue; }
@@ -137,12 +181,38 @@ namespace VCE_APS
             }
         }
 
-        private bool IsApproaching(Vector2 posA, Vector2 velA, Vector2 posB, Vector2 velB)
+        private static Vector2 GetWorldVelocity(Entity entity)
         {
-            Vector2 relPos = posB - posA;
-            Vector2 relVel = velB - velA;
+            Vector2 localVelocity = entity switch
+            {
+                Item { body: { PhysEnabled: true } body } => body.LinearVelocity,
+                Character character => character.AnimController.Collider.LinearVelocity,
+                _ => Vector2.Zero
+            };
+            return localVelocity + (entity.Submarine?.Velocity ?? Vector2.Zero);
+        }
 
-            return Vector2.Dot(relPos, relVel) < 0;
+        private static bool HasClearPath(Vector2 originPosition, Submarine? originSub, Body? originBody,
+            Vector2 targetPosition, Submarine? targetSub, Body targetBody)
+        {
+            Vector2 worldStart = ConvertUnits.ToSimUnits(originPosition);
+            Vector2 worldEnd = ConvertUnits.ToSimUnits(targetPosition);
+
+            bool Blocks(Fixture fixture) => fixture.Body != originBody && fixture.Body != targetBody;
+
+            bool ClearInside(Submarine sub)
+            {
+                // Both endpoints must be transformed into the same submarine's physics space.
+                Vector2 offset = sub.SimPosition;
+                return Submarine.CheckVisibility(worldStart - offset, worldEnd - offset, ignoreLevel: true,
+                    blocksVisibilityPredicate: Blocks) == null;
+            }
+
+            if (originSub != null && originSub == targetSub) { return ClearInside(originSub); }
+
+            return Submarine.CheckVisibility(worldStart, worldEnd, blocksVisibilityPredicate: Blocks) == null
+                && (originSub == null || ClearInside(originSub))
+                && (targetSub == null || ClearInside(targetSub));
         }
     }
 }

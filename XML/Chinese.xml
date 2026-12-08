@@ -82,4 +82,92 @@
   <vce.nightvision.samplepoint.cursor>鼠标位置</vce.nightvision.samplepoint.cursor>
   <vce.nightvision.samplepoint.character>角色位置</vce.nightvision.samplepoint.character>
   <vce.nightvision.targetbrightness>夜视目标亮度（-1 使用默认值）</vce.nightvision.targetbrightness>
+
+  <entityname.vcefcs>火控系统终端 (FCS)</entityname.vcefcs>
+  <entitydescription.vcefcs>集成声纳目标追踪、武器挂点弹药控制、数据链导弹重定目标与跨航道哨站打击规划。</entitydescription.vcefcs>
+  <vce.fcs.weaponscontrol>武器控制</vce.fcs.weaponscontrol>
+  <vce.fcs.weaponscontrolhint>在声纳屏幕选择目标后，点击下方弹药自动发射并分配目标</vce.fcs.weaponscontrolhint>
+  <vce.fcs.nohardpoints>未检测到武器挂点</vce.fcs.nohardpoints>
+  <vce.fcs.online>在线</vce.fcs.online>
+  <vce.fcs.offline>离线</vce.fcs.offline>
+  <vce.fcs.sonarpowerswitchtip>切换主动 / 被动声纳模式</vce.fcs.sonarpowerswitchtip>
+  <vce.fcs.poweronline>供电正常</vce.fcs.poweronline>
+  <vce.fcs.poweroffline>无供电</vce.fcs.poweroffline>
+  <vce.fcs.sonaractive>主动声纳</vce.fcs.sonaractive>
+  <vce.fcs.sonarpassive>被动声纳</vce.fcs.sonarpassive>
+  <vce.fcs.trackingmodetip>切换追踪模式：SRC = 全向普通搜索，TRK = 定向窄波束追踪</vce.fcs.trackingmodetip>
+  <vce.fcs.modenormal>全向搜索</vce.fcs.modenormal>
+  <vce.fcs.modedirectional>定向追踪</vce.fcs.modedirectional>
+  <vce.fcs.sonarscaleknobtip>拖动、滚轮或点击旋钮调整声纳缩放比例</vce.fcs.sonarscaleknobtip>
+  <vce.fcs.selecttargetprefix>已选目标</vce.fcs.selecttargetprefix>
+  <vce.fcs.selecttargetnone>已选目标: 无</vce.fcs.selecttargetnone>
+  <vce.fcs.selecttargethint>点击声纳目标或右侧列表选择</vce.fcs.selecttargethint>
+  <vce.fcs.opentargetmenu>打开目标菜单</vce.fcs.opentargetmenu>
+  <vce.fcs.opentargetmenutip>查看当前目标详情并执行攻击或数据链重定目标</vce.fcs.opentargetmenutip>
+  <vce.fcs.targetslist>目标列表</vce.fcs.targetslist>
+  <vce.fcs.targetslistclickhint>点击目标打开目标菜单</vce.fcs.targetslistclickhint>
+  <vce.fcs.notargets>声纳范围内暂无目标</vce.fcs.notargets>
+  <vce.fcs.opencrossoutpostmenu>打开跨航道哨站打击菜单</vce.fcs.opencrossoutpostmenu>
+  <vce.fcs.opencrossoutpostmenutip>在战役地图上选定目标哨站并规划远程导弹打击</vce.fcs.opencrossoutpostmenutip>
+  <vce.fcs.fireonclicbadge>点击即发射</vce.fcs.fireonclicbadge>
+  <vce.fcs.retargetbadge>重定目标中</vce.fcs.retargetbadge>
+  <vce.fcs.retargetmode>数据链重定目标</vce.fcs.retargetmode>
+  <vce.fcs.retargethint>点击新目标重新分配（右键取消）</vce.fcs.retargethint>
+  <vce.fcs.retargetcancelled>已取消数据链重定目标</vce.fcs.retargetcancelled>
+  <vce.fcs.retargetedprefix>已更新导弹目标</vce.fcs.retargetedprefix>
+  <vce.fcs.retargetfailed>更新目标失败</vce.fcs.retargetfailed>
+  <vce.fcs.nodatalink>该弹药未装备数据链，无法中途更换目标</vce.fcs.nodatalink>
+  <vce.fcs.datalinkcapable>支持数据链（中途可重新分配目标）</vce.fcs.datalinkcapable>
+  <vce.fcs.clicktofireat>点击立即发射并锁定目标</vce.fcs.clicktofireat>
+  <vce.fcs.clicktoretarget>点击将所选数据链导弹重定至此目标</vce.fcs.clicktoretarget>
+  <vce.fcs.selecttargetfirst>请先在声纳屏幕或目标列表选择目标</vce.fcs.selecttargetfirst>
+  <vce.fcs.munitionnotready>弹药未就绪或余量不足</vce.fcs.munitionnotready>
+  <vce.fcs.launchedprefix>已发射弹药</vce.fcs.launchedprefix>
+  <vce.fcs.launchfailed>发射请求被拒绝</vce.fcs.launchfailed>
+  <vce.fcs.targetmenu>目标菜单</vce.fcs.targetmenu>
+  <vce.fcs.targettype>类型</vce.fcs.targettype>
+  <vce.fcs.targetrange>距离</vce.fcs.targetrange>
+  <vce.fcs.targetbearing>方位</vce.fcs.targetbearing>
+  <vce.fcs.targetspeed>航速</vce.fcs.targetspeed>
+  <vce.fcs.targetdetails>详情</vce.fcs.targetdetails>
+  <vce.fcs.hostile>敌对</vce.fcs.hostile>
+  <vce.fcs.friendly>友方</vce.fcs.friendly>
+  <vce.fcs.sectionattack>攻击该目标（选择弹药发射）</vce.fcs.sectionattack>
+  <vce.fcs.sectionretarget>数据链更新目标（飞行中弹药）</vce.fcs.sectionretarget>
+  <vce.fcs.nodatalinkmunitions>当前无飞行中的数据链弹药</vce.fcs.nodatalinkmunitions>
+  <vce.fcs.trackingthis>正在追踪此目标</vce.fcs.trackingthis>
+  <vce.fcs.retargetaction>重定目标</vce.fcs.retargetaction>
+  <vce.fcs.crossoutposttitle>跨航道哨站打击规划</vce.fcs.crossoutposttitle>
+  <vce.fcs.centermap>定位当前位置</vce.fcs.centermap>
+  <vce.fcs.mapselecthint>地图选点：左键点击目的地哨站 · 拖动平移 · 滚轮缩放</vce.fcs.mapselecthint>
+  <vce.fcs.nocampaignmap>当前非战役模式，无可用星图航道数据</vce.fcs.nocampaignmap>
+  <vce.fcs.selectstrikemunition>弹药选择（支持跨航道打击）</vce.fcs.selectstrikemunition>
+  <vce.fcs.nostrikemunitions>暂无支持跨航道打击的弹药</vce.fcs.nostrikemunitions>
+  <vce.fcs.maxrangeabbr>最大航道</vce.fcs.maxrangeabbr>
+  <vce.fcs.speedabbr>航速</vce.fcs.speedabbr>
+  <vce.fcs.origin>出发位置</vce.fcs.origin>
+  <vce.fcs.destination>目标哨站</vce.fcs.destination>
+  <vce.fcs.selectonmap>请在左侧地图选点</vce.fcs.selectonmap>
+  <vce.fcs.none>无</vce.fcs.none>
+  <vce.fcs.targetpassages>目标航道数</vce.fcs.targetpassages>
+  <vce.fcs.passagesperworkshift>每工作班次航道数</vce.fcs.passagesperworkshift>
+  <vce.fcs.maxstrikepassages>最大打击航道数</vce.fcs.maxstrikepassages>
+  <vce.fcs.eta>预计到达时间</vce.fcs.eta>
+  <vce.fcs.workshifts>工作班次</vce.fcs.workshifts>
+  <vce.fcs.selectdestinationhint>请在地图上选择目标哨站</vce.fcs.selectdestinationhint>
+  <vce.fcs.unreachable>目标不可达（无连通航道）</vce.fcs.unreachable>
+  <vce.fcs.exceedsmaxpassages>超出导弹最大打击航道数</vce.fcs.exceedsmaxpassages>
+  <vce.fcs.invalidspeed>弹药航速配置无效</vce.fcs.invalidspeed>
+  <vce.fcs.strikeready>航道与弹药检查通过，可以发射</vce.fcs.strikeready>
+  <vce.fcs.launchcrossoutpost>确认发射跨航道打击</vce.fcs.launchcrossoutpost>
+  <vce.fcs.strikelaunched>跨航道打击已发射</vce.fcs.strikelaunched>
+  <vce.fcs.close>关闭</vce.fcs.close>
+  <vce.fcs.kind.creature>生物目标</vce.fcs.kind.creature>
+  <vce.fcs.kind.submarine>潜艇</vce.fcs.kind.submarine>
+  <vce.fcs.kind.structure>建筑/结构</vce.fcs.kind.structure>
+  <vce.fcs.kind.outpost>哨站</vce.fcs.kind.outpost>
+  <vce.fcs.kind.beacon>信标</vce.fcs.kind.beacon>
+  <vce.fcs.kind.munition>弹药</vce.fcs.kind.munition>
+  <vce.fcs.kind.coordinate>坐标点</vce.fcs.kind.coordinate>
+  <vce.fcs.kind.unknown>未知目标</vce.fcs.kind.unknown>
 </infotexts>

@@ -33,6 +33,7 @@ public sealed partial class NightVision : ItemComponent
     private static readonly Vector2 DefaultGain = new(6f, 16f);
 
     public Color? Color { get; }
+    public float ColorFilterRatio { get; }
     public Vector2 Gain { get; }
     internal ThermalSettings? Thermal { get; }
     [Serialize(0.04f, IsPropertySaveable.No)] public float Noise { get; set; }
@@ -47,6 +48,8 @@ public sealed partial class NightVision : ItemComponent
     {
         string? color = element.GetAttribute("color")?.Value;
         Color = string.IsNullOrWhiteSpace(color) ? null : XMLExtensions.ParseColor(color);
+        float colorFilterRatio = element.GetAttributeFloat("colorfilterratio", 1f);
+        ColorFilterRatio = float.IsFinite(colorFilterRatio) ? Math.Clamp(colorFilterRatio, 0f, 1f) : 1f;
         Gain = ParseGain(element.GetAttribute("gain")?.Value);
         if (element.GetChildElement("thermal") is { } thermal) Thermal = new(thermal);
     }
