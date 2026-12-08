@@ -7,6 +7,8 @@ using VCE_APS;
 using VCE_ArmorSystem;
 using VCE_FCS;
 using VCE_SRW;
+using VCE_Airburst;
+using VCE_NightVision;
 using VCE_VirtualizedMagazine;
 
 
@@ -39,8 +41,8 @@ public partial class VCEPlugin : IBarotraumaPlugin
     {
         typeof(SwitchableRangedWeapon), typeof(BackpackFedWeapon), typeof(TrajectoryCalculator),
         typeof(VirtualizedMagazine), typeof(VirtualizedMagazineFactory), typeof(VirtualizedMagazineLoader), typeof(VirtualizedProjectile), typeof(VirtualizedAmmoStorage),
-        typeof(VCE_Airburst.AirburstProjectile), typeof(VCE_NightVision.NightVision),
-        typeof(ActiveProtectionSystem), typeof(AmmoLoader), typeof(FireControlSystem)
+        typeof(AirburstProjectile), typeof(NightVision),
+        typeof(ActiveProtectionSystem), typeof(AmmoLoader)
     };
 
     public void Init()
