@@ -4,54 +4,91 @@ namespace VCE_VirtualizedMagazine;
 
 public partial class VirtualizedMagazine
 {
-    private const int RoundsPerPage = 128;
-    private uint ammoRevision;
-    private bool ammoSyncPending;
-    private Identifier[] syncedAmmo = [];
-    private double nextStateRequest;
-    private sealed record AmmoEvent(uint Revision, int Offset, Identifier[] Rounds) : IEventData;
+    private interface IAmmoEvent : IEventData { }
+    private sealed record SnapshotPage(uint Revision, int Total, int Offset, Identifier[] Rounds) : IAmmoEvent;
 
-    public override IEventData ServerGetEventData() => new AmmoEvent(ammoRevision, 0, LoadedAmmoIdentifiersArray);
-    public override bool ValidateEventData(NetEntityEvent.IData data) => TryExtractEventData<AmmoEvent>(data, out _);
-
-    partial void SyncAmmoState()
+    // Barotrauma coalesces equal unsent events and retains unique events for mid-round joins.
+    // Reuse this event until the next full snapshot; every write describes the whole run so far.
+    private sealed class PopRun(uint baseRevision, int count) : IAmmoEvent
     {
-        if (GameMain.Server == null || !Item.Components.Contains(this)) { return; }
+        public readonly uint BaseRevision = baseRevision;
+        public uint Revision = baseRevision;
+        public int Remaining = count;
+    }
+
+    private Identifier[]? syncedAmmo;
+    private PopRun popRun = new(0, 0);
+    private int? pendingPops = 0; // null means a change other than a known top pop needs comparison.
+    private double nextStateRequest;
+
+    private SnapshotPage Page(int offset) => new(popRun.Revision, popRun.Remaining, offset, syncedAmmo ?? []);
+    public override IEventData ServerGetEventData()
+    {
+        if (syncedAmmo == null)
+        {
+            syncedAmmo = LoadedAmmoIdentifiersArray;
+            popRun = new PopRun(0, syncedAmmo.Length);
+        }
+        return Page(0);
+    }
+    public override bool ValidateEventData(NetEntityEvent.IData data) => TryExtractEventData<IAmmoEvent>(data, out _);
+
+    partial void SyncAmmoState(bool topPop)
+    {
+        if (GameMain.Server == null) { return; }
+        pendingPops = topPop ? pendingPops + 1 : null;
         // Restored inventories enqueue the item spawn after loading its components.
-        ammoSyncPending = true;
         IsActive = true;
     }
 
     private void FlushPendingAmmoState()
     {
-        if (!ammoSyncPending) { return; }
-        ammoSyncPending = false;
+        if (pendingPops == 0) { return; }
+        int? popped = pendingPops;
+        pendingPops = 0;
+        if (syncedAmmo != null && popped == popRun.Remaining - LoadedCount)
+        {
+            popRun.Remaining = LoadedCount;
+            popRun.Revision++;
+            Item.CreateServerEvent(this, popRun);
+            return;
+        }
+
         var rounds = LoadedAmmoIdentifiersArray;
-        if (syncedAmmo.SequenceEqual(rounds)) { return; }
+        if (syncedAmmo != null && syncedAmmo.AsSpan(0, popRun.Remaining).SequenceEqual(rounds)) { return; }
         syncedAmmo = rounds;
-        ammoRevision++;
+        popRun = new PopRun(unchecked(popRun.Revision + 1), rounds.Length);
         SendAmmoState();
     }
 
     private void SendAmmoState()
     {
-        var rounds = LoadedAmmoIdentifiersArray;
-        for (int start = 0; start < Math.Max(rounds.Length, 1); start += RoundsPerPage)
+        Item.CreateServerEvent(this, ServerGetEventData());
+        for (int start = RoundsPerPage; start < popRun.Remaining; start += RoundsPerPage)
         {
-            Item.CreateServerEvent(this, new AmmoEvent(ammoRevision, start, rounds));
+            Item.CreateServerEvent(this, Page(start));
         }
     }
 
     public void ServerEventWrite(IWriteMessage msg, Client client, NetEntityEvent.IData extraData = null!)
     {
-        var state = ExtractEventData<AmmoEvent>(extraData);
-        msg.WriteUInt32(state.Revision);
-        msg.WriteInt32(state.Rounds.Length);
-        msg.WriteInt32(state.Offset);
-        int end = Math.Min(state.Offset + RoundsPerPage, state.Rounds.Length);
-        for (int i = state.Offset; i < end; i++)
+        var state = ExtractEventData<IAmmoEvent>(extraData);
+        if (state is PopRun run)
         {
-            msg.WriteUInt32(ItemPrefab.Prefabs.TryGet(state.Rounds[i], out var prefab) ? prefab.UintIdentifier : 0);
+            msg.WriteUInt32(run.Revision);
+            msg.WriteInt32(~run.Remaining);
+            msg.WriteUInt32(run.BaseRevision);
+            return;
+        }
+
+        var page = (SnapshotPage)state;
+        msg.WriteUInt32(page.Revision);
+        msg.WriteInt32(page.Total);
+        msg.WriteInt32(page.Offset);
+        int end = Math.Min(page.Offset + RoundsPerPage, page.Total);
+        for (int i = page.Offset; i < end; i++)
+        {
+            msg.WriteUInt32(ItemPrefab.Prefabs.TryGet(page.Rounds[i], out var prefab) ? prefab.UintIdentifier : 0);
         }
     }
 

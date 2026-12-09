@@ -144,6 +144,8 @@ namespace VCE_VirtualizedMagazine
             "</ItemContainer>";
         private static readonly ContentXElement containerContentXElement = new(null, XElement.Parse(containerXML));
         private static readonly Identifier virtprojID = new("VCE_VirtualizedProjectile");
+        private const int RoundsPerPage = 128;
+        private bool poppedSinceRefresh;
 
         public Stack<Identifier> LoadedAmmoIdentifiers
         {
@@ -265,6 +267,8 @@ namespace VCE_VirtualizedMagazine
         {
 #if SERVER
             FlushPendingAmmoState();
+#elif CLIENT
+            UpdateAmmoSync();
 #endif
             if (!string.IsNullOrEmpty(SpawnWithId) && !AlwaysContainedItemsSpawned)
             {
@@ -309,15 +313,18 @@ namespace VCE_VirtualizedMagazine
 
         public override bool Use(float deltaTime, Character character = null)
         {
-            LoadedAmmoIdentifiers.TryPop(out _);
-            return UpdateAmmoData(Inventory.FindItemByIdentifier(virtprojID)); ;
+            var projectile = Inventory.FindItemByIdentifier(virtprojID);
+            poppedSinceRefresh = LoadedAmmoIdentifiers.TryPop(out _);
+            return UpdateAmmoData(projectile);
         }
 
         public bool UpdateAmmoData(Item item = null)
         {
+            bool topPop = poppedSinceRefresh;
+            poppedSinceRefresh = false;
             RoundsVersion++;
+            SyncAmmoState(topPop);
             Item.Condition = LoadedAmmoIdentifiers.Count;
-            SyncAmmoState();
             if (item != null && VPItem == null && VPItem != item) { VPItem = item; }
             if (VPItem == null && item == null) { return false; }
             item = item ?? VPItem;
@@ -327,11 +334,14 @@ namespace VCE_VirtualizedMagazine
             return true;
         }
 
-        partial void SyncAmmoState();
+        partial void SyncAmmoState(bool topPop);
 
 
         public override void OnItemLoaded()
         {
+#if SERVER
+            SyncAmmoState(false);
+#endif
             VirtualizedTags.Add(item, VirtualizedTags.Magazine);
             Inventory.AllowSwappingContainedItems = AllowSwappingContainedItems;
             containableItemIdentifiers = slotRestrictions.SelectMany(s => s.ContainableItems?.SelectMany(ri => ri.Identifiers) ?? Enumerable.Empty<Identifier>()).ToImmutableHashSet();

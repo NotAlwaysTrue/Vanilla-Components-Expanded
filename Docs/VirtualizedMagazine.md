@@ -89,9 +89,16 @@ example the sub-editor drag check) read `Prefab.Tags` - both sides must have the
 
 ## Network sync
 
-- The server is authoritative: after the rounds change it sends `LoadedAmmoIdentifiersArray` to clients in **pages**
-  (128 identifiers per page, tagged with a `revision`; clients request missing pages with an `AmmoRequest` event).
-- A client only replaces its local stack once every page has arrived (so a half-loaded magazine is never visible).
+- The server sends a bottom-first snapshot on initialization and after loading or rearranging rounds.
+  Pages carry up to 128 prefab IDs. The client installs the snapshot when all pages of that revision are present.
+- Consecutive shots share a 12-byte cumulative update containing the current revision, the bitwise complement
+  of the remaining count, and the revision of the last full change. A client with a confirmed revision in that
+  range trims the top of its stack. It can also restore locally predicted rounds from the confirmed order.
+- A missing baseline or incomplete snapshot triggers a delayed, rate-limited request for the current full state.
+  Replayed pages and deltas are safe to receive again. Mods editing the public stack directly must call
+  `UpdateAmmoData()` after the edit.
+- A new client can read the previous paged protocol. An old client ignores the negative count and misses live
+  shot updates from a new server. Upgrade both peers for multiplayer with the new server.
 - Shooting itself goes through `VirtualShotNetwork` (`VirtualShotTrace` / `VirtualShotImpact`): clients and host each
   play the effects.
 
