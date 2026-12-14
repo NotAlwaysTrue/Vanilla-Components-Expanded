@@ -8,6 +8,28 @@
   <entityname.wip_vceammoloader>Universal Ammo Loader</entityname.wip_vceammoloader>
   <entityname.wip_vceportableammoloader>Portable Magazine Loader</entityname.wip_vceportableammoloader>
   <entitydescription.wip_vceportableammoloader>Load rounds from an ammo package into a virtualized magazine.</entitydescription.wip_vceportableammoloader>
+  <vce.armor.level>Armor level: [level]</vce.armor.level>
+  <vce.armor.type.metal>Metal</vce.armor.type.metal>
+  <vce.armor.type.composite>Composite</vce.armor.type.composite>
+  <vce.armor.type.ceramic>Ceramic</vce.armor.type.ceramic>
+  <vce.armor.type.custom>Custom wear</vce.armor.type.custom>
+  <vce.armor.coverage>Coverage: [limbs]</vce.armor.coverage>
+  <vce.armor.targets>Protects against: [targets]</vce.armor.targets>
+  <vce.armor.any>All afflictions</vce.armor.any>
+  <vce.armor.none>None configured</vce.armor.none>
+  <vce.armor.resistance>Penetration resistance: [percent]% (reduces penetration by [levels])</vce.armor.resistance>
+  <vce.armor.damage>Damage after penetration: ×[multiplier]</vce.armor.damage>
+  <vce.armor.clamp>Penetration level limited to 0–10</vce.armor.clamp>
+  <vce.armor.ricochet>Ricochet chance: [chance]% (penetration level below [limit])</vce.armor.ricochet>
+  <vce.armor.nowear>No durability loss from protection</vce.armor.nowear>
+  <vce.armor.hits>Standard hits: [hits]</vce.armor.hits>
+  <vce.armor.condition>Base durability: [condition]</vce.armor.condition>
+  <vce.armor.divisor>Wear divisor: [divisor]</vce.armor.divisor>
+  <vce.armor.effect>Additional effect: [name] ×[factor]</vce.armor.effect>
+  <vce.armor.vitality> (scales with max vitality)</vce.armor.vitality>
+  <vce.armor.platecarrier>Accepts armor plates</vce.armor.platecarrier>
+  <vce.armor.plateslot>Armor plate slot: [slot]</vce.armor.plateslot>
+  <vce.armor.helmet>Protection disabled while the helmet light is on</vce.armor.helmet>
   <switchableweapon.safe>Safe</switchableweapon.safe>
   <switchableweapon.auto>Auto</switchableweapon.auto>
   <switchableweapon.semi>Semi</switchableweapon.semi>

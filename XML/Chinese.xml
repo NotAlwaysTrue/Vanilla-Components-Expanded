@@ -8,6 +8,28 @@
   <entityname.wip_vceammoloader>通用装弹机</entityname.wip_vceammoloader>
   <entityname.wip_vceportableammoloader>便携装弹器</entityname.wip_vceportableammoloader>
   <entitydescription.wip_vceportableammoloader>将弹药包中的弹药装入虚拟弹匣。</entitydescription.wip_vceportableammoloader>
+  <vce.armor.level>护甲等级：[level]</vce.armor.level>
+  <vce.armor.type.metal>金属</vce.armor.type.metal>
+  <vce.armor.type.composite>复合材料</vce.armor.type.composite>
+  <vce.armor.type.ceramic>陶瓷</vce.armor.type.ceramic>
+  <vce.armor.type.custom>自定义损耗</vce.armor.type.custom>
+  <vce.armor.coverage>防护部位：[limbs]</vce.armor.coverage>
+  <vce.armor.targets>防护对象：[targets]</vce.armor.targets>
+  <vce.armor.any>所有伤害和状态效果</vce.armor.any>
+  <vce.armor.none>未配置</vce.armor.none>
+  <vce.armor.resistance>穿透抗性：[percent]%（削减 [levels] 级穿透）</vce.armor.resistance>
+  <vce.armor.damage>穿透后伤害：×[multiplier]</vce.armor.damage>
+  <vce.armor.clamp>穿透等级限制在 0–10 级</vce.armor.clamp>
+  <vce.armor.ricochet>跳弹概率：[chance]%（穿透等级低于 [limit] 时）</vce.armor.ricochet>
+  <vce.armor.nowear>防护时不消耗耐久</vce.armor.nowear>
+  <vce.armor.hits>标准承受次数：[hits]</vce.armor.hits>
+  <vce.armor.condition>耐久基准：[condition]</vce.armor.condition>
+  <vce.armor.divisor>损耗除数：[divisor]</vce.armor.divisor>
+  <vce.armor.effect>附加效果：[name] ×[factor]</vce.armor.effect>
+  <vce.armor.vitality>（随最大生命值缩放）</vce.armor.vitality>
+  <vce.armor.platecarrier>可安装防护插板</vce.armor.platecarrier>
+  <vce.armor.plateslot>防护插板：第 [slot] 格</vce.armor.plateslot>
+  <vce.armor.helmet>头盔灯开启时防护失效</vce.armor.helmet>
   <switchableweapon.safe>保险</switchableweapon.safe>
   <switchableweapon.auto>全自动</switchableweapon.auto>
   <switchableweapon.semi>半自动</switchableweapon.semi>

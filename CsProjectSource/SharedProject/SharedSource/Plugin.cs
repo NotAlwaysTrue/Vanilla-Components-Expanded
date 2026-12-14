@@ -71,6 +71,9 @@ public partial class VCEPlugin : IBarotraumaPlugin
 
     public void Dispose()
     {
+#if CLIENT
+        ArmorDescriptions.Restore();
+#endif
         DisposePatchHooks();
         MagazinePresetLibrary.Dispose();
         ProjectileShootDispatcher.Dispose();

@@ -3,6 +3,7 @@
 - Type: `VCE_ArmorSystem.ArmorPrefabFile : GenericPrefabFile<ArmorPrefab>` + `ArmorPrefab : Prefab`
 - File element: `<ArmorPrefabs>` (registered with the singular/plural element `<ArmorPrefab file="..." />`)
 - Sources: `SharedSource/ArmorSystem/ArmorPrefab.cs`, `SharedSource/ArmorSystem/HarmonPatch.cs`
+- Client descriptions: `ClientSource/ArmorSystem/ArmorDescriptions.cs`
 - Example: `.Test/ArmorPrefabs.xml`
 
 ## Overview
@@ -17,6 +18,32 @@ Processing order and layering:
 2. The same item is resolved only once even if it occupies several slots;
 3. For every plate carrier, the inserted plate is resolved before its shell;
 4. Penetration level and the damage multiplier **carry over** from one layer to the next.
+
+## Item descriptions
+
+After all enabled packages have been sorted, the client appends localized armor details to the matching item's existing
+`ItemPrefab.Description`. An explicit description on an individual item still takes precedence.
+
+- The summary shows the armor level, material or wear model, covered limbs and targeted afflictions.
+- When enabled, it shows penetration resistance and the number of levels removed, the damage
+  multiplier after penetration, the penetration cap and the ricochet chance with its level limit.
+- Durability shows the standard hit count, an explicit condition baseline and any custom divisor.
+  If wear is disabled, the description says so instead.
+- Additional effects show the combined multiplier and whether they scale with maximum vitality.
+  The summary also indicates helmet light restrictions and plate support. An explicit plate slot
+  is numbered from 1 in the description, so XML `plateposition="0"` appears as slot 1.
+
+The example in `.Test/ArmorPrefabs.xml` is commented out. To see the description in game,
+register an armor file in an enabled content package and use an active `ArmorPrefab` entry
+whose `identifier` matches an existing item.
+
+For a separate content package, declare VCE as a dependency in `filelist.xml`. Barotrauma loads
+the list from bottom to top, so the package providing armor entries goes above VCE.
+
+```xml
+<Dependency isoptional="false" order="Above" names="Vanilla_Components_Expanded" ids="3606054332" />
+<ArmorPrefab file="%ModDir%/ArmorPrefabs.xml" />
+```
 
 ## Root properties
 
