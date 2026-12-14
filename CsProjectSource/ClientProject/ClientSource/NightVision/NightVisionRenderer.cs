@@ -11,7 +11,7 @@ internal static class NightVisionRenderer
         float Scanline, float ScanlineWidth, float Vignette, float Lens, float Ambient,
         ThermalSettings? Thermal)
     {
-        internal Settings(NightVision nv) : this(nv.Color, nv.ColorFilterRatio, nv.Gain,
+        internal Settings(NightVisionSettings nv) : this(nv.Color, nv.ColorFilterRatio, nv.Gain,
             nv.Noise, ClampWidth(nv.GrainSize, 1f, 16f, 1f), nv.Scanline, ClampWidth(nv.ScanlineWidth, 0.5f, 12f, 1f),
             nv.Vignette, nv.Lens, nv.AmbientBoost, NightVision.ThermalEnabled ? nv.Thermal : null)
         { }
@@ -29,7 +29,7 @@ internal static class NightVisionRenderer
     private static bool hasExposure;
     private static float frameTime;
     private static bool fallback;
-    private static NightVision? activeDevice;
+    private static NightVisionSettings? activeDevice;
     private static Settings settings;
 
     internal static bool SuppressCharacterHalo => activeDevice != null;

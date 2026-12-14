@@ -8,7 +8,7 @@ public sealed partial class NightVision
 
     private static ToggleMode mode = ToggleMode.NightAndThermal;
     private static ulong lastEquipOrder;
-    private static double lastToggleTime = double.NegativeInfinity;
+    private static readonly Dictionary<AfflictionPrefab, NightVisionSettings> afflictionSettings = new();
     private Character? wearer;
     private ulong equipOrder;
 
@@ -38,42 +38,77 @@ public sealed partial class NightVision
     public override void RemoveComponentSpecific() { ForgetWearer(); base.RemoveComponentSpecific(); }
     public override void ShallowRemoveComponentSpecific() { ForgetWearer(); base.ShallowRemoveComponentSpecific(); }
 
-    public override void Update(float deltaTime, Camera cam)
+    [HarmonyPatch(typeof(ContentPackageManager.EnabledPackages), nameof(ContentPackageManager.EnabledPackages.SortContent))]
+    private static class AfflictionSettingsPatch
     {
-        if (wearer is not { } user || user != Character.Controlled || lastToggleTime == Timing.TotalTime ||
-            Screen.Selected != GameMain.GameScreen || !GameMain.WindowActive || GUI.InputBlockingMenuOpen ||
+        private static void Postfix()
+        {
+            afflictionSettings.Clear();
+            foreach (var prefab in AfflictionPrefab.Prefabs)
+            {
+                if (prefab.configElement.GetChildElement("nightvision") is { } element)
+                    afflictionSettings[prefab] = NightVisionSettings.FromAffliction(element);
+            }
+        }
+    }
+
+    internal static void UpdateToggle(float deltaTime)
+    {
+        if (Character.Controlled is not { Removed: false, IsDead: false } user ||
+            Screen.Selected != GameMain.GameScreen || GameMain.Instance.Paused || !GameMain.WindowActive || GUI.InputBlockingMenuOpen ||
             DebugConsole.IsOpen || GUI.KeyboardDispatcher.Subscriber != null ||
             VCEPlugin.NightVisionToggleKey?.IsHit() != true) return;
 
         ToggleFor(user);
     }
 
-    private void ToggleFor(Character user)
+    private static void ToggleFor(Character user)
     {
-        var usableDevice = FindEquippedDevice(user);
-        if ((usableDevice ?? FindEquippedDevice(user, checkRequiredItems: false)) != this) return;
+        var source = FindSource(user);
+        if (source == null)
+        {
+            var device = FindEquippedDevice(user, checkRequiredItems: false);
+            if (device == null) return;
+            if (mode == ToggleMode.Off) device.MeetsItemRequirements(user, addMessage: true);
+            else mode = ToggleMode.Off;
+            return;
+        }
 
-        lastToggleTime = Timing.TotalTime;
-        bool hasThermal = usableDevice?.Thermal is { Draw: true };
-        if (mode != ToggleMode.Off)
+        bool hasThermal = source.Thermal is { Draw: true };
+        mode = mode switch
         {
-            mode = ThermalEnabled && hasThermal ? ToggleMode.NightOnly : ToggleMode.Off;
-        }
-        else if (usableDevice != null)
-        {
-            mode = hasThermal ? ToggleMode.NightAndThermal : ToggleMode.NightOnly;
-        }
-        else
-        {
-            MeetsItemRequirements(user, addMessage: true);
-        }
+            ToggleMode.Off => hasThermal ? ToggleMode.NightAndThermal : ToggleMode.NightOnly,
+            ToggleMode.NightAndThermal when hasThermal => ToggleMode.NightOnly,
+            _ => ToggleMode.Off
+        };
     }
 
-    internal static NightVision? ForControlledCharacter() => mode == ToggleMode.Off ? null : FindEquippedDevice(Character.Controlled);
+    internal static NightVisionSettings? ForControlledCharacter() =>
+        mode != ToggleMode.Off && Character.Controlled is { Removed: false, IsDead: false } user ? FindSource(user) : null;
 
-    private static NightVision? FindEquippedDevice(Character? user, bool checkRequiredItems = true)
+    private static NightVisionSettings? FindSource(Character user)
     {
-        if (user is not { Removed: false, IsDead: false, Inventory: { } inventory }) return null;
+        if (FindEquippedDevice(user) is { } device) return device.Settings;
+        if (afflictionSettings.Count == 0 || user.CharacterHealth is not { } health) return null;
+
+        NightVisionSettings? selected = null;
+        float strongest = 0f;
+        foreach (var affliction in health.afflictions.Keys)
+        {
+            float strength = affliction.Strength;
+            if (strength > strongest && strength >= affliction.Prefab.ActivationThreshold &&
+                afflictionSettings.TryGetValue(affliction.Prefab, out var settings))
+            {
+                selected = settings;
+                strongest = strength;
+            }
+        }
+        return selected;
+    }
+
+    private static NightVision? FindEquippedDevice(Character user, bool checkRequiredItems = true)
+    {
+        if (user.Inventory is not { } inventory) return null;
 
         NightVision? selected = null;
         for (int i = 0; i < inventory.Capacity; i++)
@@ -113,7 +148,6 @@ public sealed partial class NightVision
     internal static void ResetClientState()
     {
         mode = ToggleMode.NightAndThermal;
-        lastToggleTime = double.NegativeInfinity;
         NightVisionRenderer.Reset();
     }
 }
