@@ -34,36 +34,20 @@ namespace VCE_SRW
             if (!character.HeldItems.Contains(item)) { return; }
 
             base.DrawHUD(spriteBatch, character);
-
-            {
-                DrawProjectileTrajectory(spriteBatch, TimeOfFly);
-            }
+            DrawProjectileTrajectory(spriteBatch, TimeOfFly);
         }
 
         public void DrawProjectileTrajectory(SpriteBatch spriteBatch, float duration = 2.0f, int thickness = 2)
         {
-            RangedWeapon rawweapon = item.GetComponent<RangedWeapon>();
-            Projectile? projectile;
-            if (rawweapon is BackpackFedWeapon bfw)
-            {
-                Item? projectileContainer = null;
-                projectile = bfw.FindProjectile(ref projectileContainer);
-            }
-            else if (rawweapon is SwitchableRangedWeapon srw)
-            {
-                projectile = srw.FindProjectile();
-            }
-            else
-            {
-                projectile = rawweapon?.FindProjectile();
-            }
-
-            Character user = Item.ParentInventory?.Owner as Character;
-            if (rawweapon == null || projectile == null || projectile.Hitscan || user == null) { return; }
+            if (!(duration > 0) || !float.IsFinite(duration) || item.body == null) { return; }
+            RangedWeapon? rawweapon = item.GetComponent<SwitchableRangedWeapon>() ?? item.GetComponent<RangedWeapon>();
+            Projectile? projectile = rawweapon is SwitchableRangedWeapon srw ? srw.FindProjectile() : rawweapon?.FindProjectile();
+            if (rawweapon == null || projectile?.Item.body == null || projectile.Hitscan ||
+                Item.ParentInventory?.Owner is not Character) { return; }
 
             Vector2 origin = Item.WorldPosition + ConvertUnits.ToDisplayUnits(rawweapon.TransformedBarrelPos);
             Vector2 direction = new(MathF.Cos(Item.body.Rotation), MathF.Sin(Item.body.Rotation));
-            direction *= Item.FlippedX ? -1 : 1;
+            direction *= Item.body.Dir;
 
             float gravityScale = projectile.Item.body.FarseerBody.IgnoreGravity
                 ? 0
@@ -74,7 +58,7 @@ namespace VCE_SRW
             float totalImpulse = projectile.LaunchImpulse + rawweapon.LaunchImpulse;
             float speedSim = Math.Min(totalImpulse, NetConfig.MaxPhysicsBodyVelocity * 0.95f);
 
-            int steps = (int)Math.Max(2, TimeOfFly * StepPerSecond);
+            int steps = (int)Math.Clamp(MathF.Ceiling(duration * StepPerSecond), 1, 36000);
 
             Vector2 p0 = ConvertUnits.ToSimUnits(origin);
             Vector2 v0 = direction * speedSim;
@@ -85,7 +69,7 @@ namespace VCE_SRW
 
             for (int i = 1; i <= steps; i++)
             {
-                float t = TimeOfFly / steps * i;
+                float t = Math.Min(i / StepPerSecond, duration);
 
                 Vector2 posSim = ProjectilePositionAtTime(p0, v0, gravity, linearDamping, t);
                 Vector2 currentWorld = ConvertUnits.ToDisplayUnits(posSim);

@@ -1,5 +1,4 @@
 using Barotrauma.Items.Components;
-using FarseerPhysics;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace VCE_VoidShield
@@ -30,7 +29,8 @@ namespace VCE_VoidShield
 
         public void Draw(SpriteBatch spriteBatch, bool editing, float _ = -1, Color? color = null)
         {
-            DrawSprite(spriteBatch, GetDrawPosition(), Item.RotationRad, color);
+            if (Item.Container != null && !AlwaysDraw) { return; }
+            DrawSprite(spriteBatch, color);
 
             if (GameMain.DebugDraw)
             {
@@ -40,52 +40,40 @@ namespace VCE_VoidShield
         internal void DebugDrawCollider(SpriteBatch spriteBatch)
         {
             if (collider == null) { return; }
-            collider.Submarine = Item.Submarine;
-            collider.SetTransformIgnoreContacts(GetColliderSimPosition(), Item.RotationRad);
             collider.UpdateDrawPosition(interpolate: false);
             collider.DebugDraw(spriteBatch, ShieldActive ? Color.Lime : Color.Red * 0.75f, forceColor: true);
         }
 
-        internal void DrawSprite(SpriteBatch spriteBatch, Vector2 drawPos, float spriteRotation, Color? color = null)
+        internal void DrawSprite(SpriteBatch spriteBatch, Color? color)
         {
             if (sprite == null || !ShieldActive) { return; }
 
-            Vector2 offset = Vector2.Transform(Offset, Matrix.CreateRotationZ(spriteRotation));
-            Vector2 position = new Vector2(drawPos.X + offset.X, -(drawPos.Y + offset.Y));
-
-            sprite.Draw(spriteBatch, position, color ?? Color.White, sprite.Origin, spriteRotation, Item.Scale, SpriteEffects.None, sprite.Depth);
+            var anchor = Anchor;
+            var pose = anchor.body is { Enabled: true } body
+                ? ShieldPose(anchor, body.DrawPosition, body.DrawRotation)
+                : ShieldPose(anchor, anchor.DrawPosition, RotationOf(anchor));
+            var screenPosition = new Vector2(pose.Position.X, -pose.Position.Y);
+            sprite.Draw(spriteBatch, screenPosition, color ?? Color.White, sprite.Origin, -pose.Angle, Item.Scale, SpriteEffects.None, sprite.Depth);
         }
 
-        private Item? offsetContainer;
-        private Vector2 localContainerOffset;
-
-        internal void CaptureContainerOffset(Item container)
+        internal static bool ContainerDrawsItsContents(Item item)
         {
-            PhysicsBody? containerBody = container.body;
-            if (containerBody == null) { offsetContainer = null; return; }
-            localContainerOffset = Vector2.Transform(Item.SimPosition - containerBody.SimPosition, Matrix.CreateRotationZ(-containerBody.Rotation));
-            offsetContainer = container;
-        }
-
-        internal static bool ContainerDrawsItsContents(Item container)
-        {
-            if (container.GetComponent<ItemContainer>() is { HideItems: true }) { return false; }
-            PhysicsBody? body = container.body;
-            return body == null || body.Enabled;
-        }
-
-        private Vector2 GetDrawPosition()
-        {
-            if (Item.Container == null || !ReferenceEquals(offsetContainer, Item.RootContainer)) { return Item.DrawPosition; }
-
-            PhysicsBody? body = offsetContainer!.body;
-            if (body == null || body.Removed) { return Item.DrawPosition; }
-            if (ContainerDrawsItsContents(offsetContainer)) { return Item.DrawPosition; }
-
-            Vector2 simPosition = body.SimPosition + Vector2.Transform(localContainerOffset, Matrix.CreateRotationZ(body.Rotation));
-            Vector2 drawPosition = ConvertUnits.ToDisplayUnits(simPosition);
-            if (offsetContainer.Submarine != null) { drawPosition += offsetContainer.Submarine.DrawPosition; }
-            return drawPosition;
+            while (item.Container is { } parent)
+            {
+                var inventory = item.ParentInventory as ItemInventory;
+                var container = inventory?.Container ?? parent.GetComponent<ItemContainer>();
+                if (container is { HideItems: true }) { return false; }
+                if (parent.Container == null && parent.body is { Enabled: false }) { return false; }
+                if (inventory?.Container is { } owner)
+                {
+                    foreach (var entry in owner.containedItems)
+                    {
+                        if (entry.Item == item && entry.Hide) { return false; }
+                    }
+                }
+                item = parent;
+            }
+            return true;
         }
     }
 }

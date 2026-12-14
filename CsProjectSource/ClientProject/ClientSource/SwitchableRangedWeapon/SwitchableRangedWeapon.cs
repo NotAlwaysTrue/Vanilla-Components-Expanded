@@ -26,7 +26,7 @@ namespace VCE_SRW
             if (maxfiremodeselectable > 1)
             {
                 string localtag = switchableFiremodes.ElementAt(currentfiremode).ToString();
-                LocalizedString localstr = TextManager.Get(localtag).Fallback(localtag);
+                LocalizedString localstr = TextManager.Get("SwitchableWeapon." + localtag).Fallback(TextManager.Get(localtag)).Fallback(localtag);
                 GUI.DrawString(spriteBatch, FireModePos, localstr, TextColor, forceUpperCase: ForceUpperCase.Yes);
             }
 
@@ -54,7 +54,7 @@ namespace VCE_SRW
                 }
                 LocalizedString localstr = TextManager.Get("SwitchableWeapon." + localtag).Fallback(localtag);
                 LocalizedString modNum = TextManager.Get("SwitchableWeapon." + currentselected.ToString()).Fallback(currentselected.ToString());
-                localstr.Replace("[ModeNum]", modNum);
+                localstr = localstr.Replace("[ModeNum]", modNum);
                 GUI.DrawString(spriteBatch, SelectedPos, localstr, TextColor, forceUpperCase: ForceUpperCase.Yes);
             }
         }
@@ -65,12 +65,11 @@ namespace VCE_SRW
             UpdateUserInput(character);
         }
 
-        private bool previousshootkeystat = false;
         protected void UpdateUserInput(Character character)
         {
             if (character == null || Character.Controlled != character) { return; }
 
-            if (PlayerInput.KeyUp(InputType.Shoot) && (PlayerInput.KeyDown(InputType.Shoot) != previousshootkeystat))
+            if (!triggerReleased && PlayerInput.KeyUp(InputType.Shoot))
             {
                 triggerReleased = true;
                 GameMain.Client?.CreateEntityEvent(Item, new Item.ChangePropertyEventData(this.SerializableProperties["triggerReleased".ToIdentifier()], this), true);
@@ -83,13 +82,11 @@ namespace VCE_SRW
                 GameMain.Client?.CreateEntityEvent(Item, new Item.ChangePropertyEventData(this.SerializableProperties["currentFireModeSelected".ToIdentifier()], this));
             }
 
-            if (canSwitch && maxselectable > 1 && ModeSwitchKey.IsHit())
+            if (canSwitch && this is not BackpackFedWeapon && maxselectable > 1 && ModeSwitchKey.IsHit())
             {
                 currentProjectileSelected += 1;
                 GameMain.Client?.CreateEntityEvent(Item, new Item.ChangePropertyEventData(this.SerializableProperties["currentProjectileSelected".ToIdentifier()], this));
             }
-            previousshootkeystat = PlayerInput.KeyDown(InputType.Shoot);
-            return;
         }
     }
 }

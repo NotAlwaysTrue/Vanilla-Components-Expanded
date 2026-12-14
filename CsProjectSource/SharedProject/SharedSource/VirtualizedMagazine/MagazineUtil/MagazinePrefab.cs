@@ -15,7 +15,7 @@ namespace VCE_VirtualizedMagazine
         }
         public static void Dispose()
         {
-            MagazinePrefab.Prefabs = null;
+            MagazinePrefab.Prefabs = new();
         }
     }
 
@@ -108,14 +108,16 @@ namespace VCE_VirtualizedMagazine
             int takeStart = Math.Min(StartSection.Count, capacity - takeEnd);
             int space = capacity - takeEnd - takeStart;
             var result = new List<Identifier>(capacity);
-            result.AddRange(EndSection.Take(takeEnd));
+            result.AddRange(StartSection.Take(takeStart));
             if (MainSection.Count > 0 && space > 0)
             {
                 result.AddRange(AutoRepeat
                     ? Enumerable.Range(0, space).Select(i => MainSection[i % MainSection.Count])
                     : MainSection.Take(space));
             }
-            result.AddRange(StartSection.Take(takeStart));
+            result.AddRange(EndSection.Take(takeEnd));
+            // XML and the editor use firing order. Only the stack needs bottom-first input.
+            result.Reverse();
             return result.ToArray();
         }
 
@@ -131,7 +133,7 @@ namespace VCE_VirtualizedMagazine
             }
             for (int i = 0; i < amount; i++)
             {
-                datalist.Insert(0, projectileid);
+                datalist.Add(projectileid);
             }
         }
 

@@ -4,6 +4,23 @@
   <entitydescription.vceluacomponent>Using Lua script for embedded programming.</entitydescription.vceluacomponent>
   <entityname.vceammoloader>Universal Ammo Loader</entityname.vceammoloader>
   <entitydescription.vceammoloader>Stores ammunition packages and loads magazines in the selected firing order.</entitydescription.vceammoloader>
+  <entitydescription.wip_vceammoloader>Stores ammunition packages and loads magazines in the selected firing order.</entitydescription.wip_vceammoloader>
+  <entityname.wip_vceammoloader>Universal Ammo Loader</entityname.wip_vceammoloader>
+  <entityname.wip_vceportableammoloader>Portable Magazine Loader</entityname.wip_vceportableammoloader>
+  <entitydescription.wip_vceportableammoloader>Load rounds from an ammo package into a virtualized magazine.</entitydescription.wip_vceportableammoloader>
+  <switchableweapon.safe>Safe</switchableweapon.safe>
+  <switchableweapon.auto>Auto</switchableweapon.auto>
+  <switchableweapon.semi>Semi</switchableweapon.semi>
+  <switchableweapon.burst>Burst</switchableweapon.burst>
+  <switchableweapon.firemode.primary>Primary</switchableweapon.firemode.primary>
+  <switchableweapon.firemode.secondary>Secondary</switchableweapon.firemode.secondary>
+  <switchableweapon.firemode.misc>Slot [ModeNum]</switchableweapon.firemode.misc>
+  <srw.switchkey>Switch ammo source</srw.switchkey>
+  <srw.switchkey.tooltip>Switch the active ammo source while aiming.</srw.switchkey.tooltip>
+  <srw.firemodeswitchkey>Switch fire mode</srw.firemodeswitchkey>
+  <srw.firemodeswitchkey.tooltip>Cycle fire modes while aiming.</srw.firemodeswitchkey.tooltip>
+  <srw.caculatorsteppersecond>Trajectory steps per second</srw.caculatorsteppersecond>
+  <srw.caculatorsteppersecond.tooltip>Number of trajectory samples per second.</srw.caculatorsteppersecond.tooltip>
   <vce.ammoloader.plan>Sequence</vce.ammoloader.plan>
   <vce.ammoloader.loadpreset>Load preset</vce.ammoloader.loadpreset>
   <vce.ammoloader.delete>x</vce.ammoloader.delete>
@@ -32,6 +49,19 @@
   <vce.ammoloader.check>Loading check</vce.ammoloader.check>
   <vce.ammoloader.needstock>Required / Stock</vce.ammoloader.needstock>
   <vce.ammoloader.targetslot>Magazine</vce.ammoloader.targetslot>
+  <vce.ammoloader.loadall>Load all</vce.ammoloader.loadall>
+  <vce.ammoloader.unloadall>Unload all</vce.ammoloader.unloadall>
+  <vce.ammoloader.loadallhint>Apply the draft in slot order. Skip full, incompatible or understocked targets. Overflow stays in the rack.</vce.ammoloader.loadallhint>
+  <vce.ammoloader.unloadallhint>Return the contents of every magazine in the rack to stock.</vce.ammoloader.unloadallhint>
+  <vce.ammoloader.search>Search</vce.ammoloader.search>
+  <vce.ammoloader.searchhint>Filter stock by name or identifier</vce.ammoloader.searchhint>
+  <vce.ammoloader.nomatch>No matching stock</vce.ammoloader.nomatch>
+  <vce.ammoloader.missing>Short by</vce.ammoloader.missing>
+  <vce.ammoloader.eligible>Eligible magazines</vce.ammoloader.eligible>
+  <vce.ammoloader.completed>Done</vce.ammoloader.completed>
+  <vce.ammoloader.skipped>Skipped</vce.ammoloader.skipped>
+  <vce.ammoloader.retained>In rack</vce.ammoloader.retained>
+  <vce.ammoloader.stale>Stock changed. Check the updated quantities and retry.</vce.ammoloader.stale>
   <vce.ammoloader.load>Load</vce.ammoloader.load>
   <vce.ammoloader.confirmreplace>The current preset has unsaved changes. Replace it with the selected preset?</vce.ammoloader.confirmreplace>
   <vce.ammoloader.nopresets>No compatible presets</vce.ammoloader.nopresets>

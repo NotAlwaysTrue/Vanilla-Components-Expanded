@@ -9,6 +9,7 @@ public sealed partial class AmmoLoader
     // page event is what made the machine slow once a player stored hundreds of ammo types.
     private string[] pages = [];
     private uint capturedRevision, capturedStockVersion;
+    private sealed record ReportEvent(byte Owner, RackResult Result, bool Stale, uint Revision) : IEventData;
     private sealed record SnapshotPage(int Index) : IEventData;
 
     public override IEventData ServerGetEventData() => new SnapshotPage(0);
@@ -17,7 +18,8 @@ public sealed partial class AmmoLoader
     /// component publishes has to be accepted here: the stock snapshot pages and the preset (arrangement) list.
     /// </summary>
     public override bool ValidateEventData(NetEntityEvent.IData data) =>
-        TryExtractEventData<SnapshotPage>(data, out _) || TryExtractEventData<PresetListSnapshot>(data, out _);
+        TryExtractEventData<SnapshotPage>(data, out _) || TryExtractEventData<PresetListSnapshot>(data, out _) ||
+        TryExtractEventData<ReportEvent>(data, out _);
 
     partial void PublishState()
     {
@@ -54,12 +56,25 @@ public sealed partial class AmmoLoader
     partial void PublishPresets()
     {
         if (GameMain.Server == null) { return; }
-        var presets = MagazinePresetLibrary.Snapshot().Select(p => new PresetSnapshot(p.Name, p.Start, p.Main, p.End)).ToArray();
-        Item.CreateServerEvent(this, new PresetListSnapshot(0, presets));
+        Item.CreateServerEvent(this, CapturePresets());
     }
+
+    private static PresetListSnapshot CapturePresets() => new(0, MagazinePresetLibrary.Snapshot()
+        .Select(p => new PresetSnapshot(p.Name, p.Start, p.Main, p.End, p.AutoRepeat)).ToArray());
 
     public void ServerEventWrite(IWriteMessage msg, Client client, NetEntityEvent.IData extraData = null!)
     {
+        if (TryExtractEventData<ReportEvent>(extraData, out var report))
+        {
+            if (report.Owner != client?.SessionId) { msg.WriteByte(3); return; }
+            msg.WriteByte(2);
+            msg.WriteInt32(report.Result.Completed);
+            msg.WriteInt32(report.Result.Skipped);
+            msg.WriteInt32(report.Result.Rounds);
+            msg.WriteInt32(report.Result.Retained);
+            msg.WriteBoolean(report.Stale);
+            return;
+        }
         // Kind 1 is the arrangement (preset) list; it is only sent when presets change.
         if (TryExtractEventData<PresetListSnapshot>(extraData, out var presets))
         {
@@ -72,6 +87,7 @@ public sealed partial class AmmoLoader
                 WriteRuns(msg, preset.Start);
                 WriteRuns(msg, preset.Main);
                 WriteRuns(msg, preset.End);
+                msg.WriteBoolean(preset.AutoRepeat);
             }
             return;
         }
@@ -79,7 +95,7 @@ public sealed partial class AmmoLoader
         static void WriteRuns(IWriteMessage msg, AmmoRun[] runs)
         {
             msg.WriteByte((byte)Math.Min(runs.Length, AmmoPlan.MaxGroups));
-            foreach (var run in runs)
+            foreach (var run in runs.Take(AmmoPlan.MaxGroups))
             {
                 msg.WriteString(run.Id);
                 msg.WriteUInt16((ushort)run.Count);
@@ -98,36 +114,14 @@ public sealed partial class AmmoLoader
 
     public void ServerEventRead(IReadMessage msg, Client client)
     {
-        var command = (Command)msg.ReadByte();
-        uint expectedRevision = msg.ReadUInt32();
-        ushort targetId = msg.ReadUInt16();
-        bool valid = true;
-        // Preset saves carry the MagazinePrefab sections; every other command only uses the middle one.
-        var start = ReadRuns(msg, ref valid);
-        var plan = ReadRuns(msg, ref valid);
-        var end = ReadRuns(msg, ref valid);
-        string name = msg.ReadString();
-        int index = msg.ReadInt32();
-
-        static List<AmmoRun> ReadRuns(IReadMessage msg, ref bool valid)
-        {
-            int count = msg.ReadByte();
-            var runs = new List<AmmoRun>(count);
-            if (count > AmmoPlan.MaxGroups) { valid = false; }
-            for (int i = 0; i < count; i++)
-            {
-                uint prefabId = msg.ReadUInt32();
-                int amount = msg.ReadUInt16();
-                if (ItemPrefab.Prefabs.Find(p => p.UintIdentifier == prefabId) is { } prefab) { runs.Add(new(prefab.Identifier.Value, amount)); }
-                else { valid = false; }
-            }
-            return runs;
-        }
+        var request = ReadRequest(msg);
         if (!Item.CanClientAccess(client)) { return; }
+        if (request == null) { ResendState(); return; }
+        var command = request.Command;
         if (command is Command.SavePreset or Command.DeletePreset or Command.MovePreset)
         {
             // Preset edits do not consume stock, but they still need resolvable projectile ids.
-            if (!valid || !ApplyPresetCommand(command, plan.ToArray(), name, index, start.ToArray(), end.ToArray())) { PublishState(); }
+            if (!ApplyPresetCommand(command, request.Plan, request.Name, request.Index, request.Start, request.End)) { PublishState(); }
             return;
         }
         if (command == Command.Refresh)
@@ -140,24 +134,15 @@ public sealed partial class AmmoLoader
             }
             return;
         }
-        if (command == Command.SelectSlot)
+        if (command is Command.Load or Command.LoadAll or Command.Unload or Command.UnloadAll)
         {
-            // Picking a rack slot consumes nothing, so a stale revision is not a reason to refuse it.
-            if (!TrySetTargetSlot(index)) { PublishState(); }
+            bool stale = request.Revision != revision;
+            if (stale) { ResendState(); }
+            var result = ApplyRackRequest(request);
+            Item.CreateServerEvent(this, new ReportEvent(client.SessionId, result, stale, revision));
             return;
         }
-        if (!valid || expectedRevision != revision)
-        {
-            ResendState();
-            return;
-        }
-        bool success = command switch
-        {
-            Command.Load => TryLoad(plan, targetId),
-            Command.Unload => TryUnload(targetId),
-            Command.Withdraw => plan.Count == 1 && plan[0].Count == 1 && TryWithdraw(plan[0].Id),
-            _ => false
-        };
-        if (!success) { ResendState(); }
+        if (request.Revision != revision || command != Command.Withdraw ||
+            request.Plan.Length != 1 || request.Plan[0].Count != 1 || !TryWithdraw(request.Plan[0].Id)) { ResendState(); }
     }
 }

@@ -4,6 +4,23 @@
   <entitydescription.vceluacomponent>使用 Lua 脚本进行嵌入式编程</entitydescription.vceluacomponent>
   <entityname.vceammoloader>通用装弹机</entityname.vceammoloader>
   <entitydescription.vceammoloader>投入弹药包储存弹药，按编排装填入弹匣。</entitydescription.vceammoloader>
+  <entitydescription.wip_vceammoloader>投入弹药包储存弹药，按编排装填入弹匣。</entitydescription.wip_vceammoloader>
+  <entityname.wip_vceammoloader>通用装弹机</entityname.wip_vceammoloader>
+  <entityname.wip_vceportableammoloader>便携装弹器</entityname.wip_vceportableammoloader>
+  <entitydescription.wip_vceportableammoloader>将弹药包中的弹药装入虚拟弹匣。</entitydescription.wip_vceportableammoloader>
+  <switchableweapon.safe>保险</switchableweapon.safe>
+  <switchableweapon.auto>全自动</switchableweapon.auto>
+  <switchableweapon.semi>半自动</switchableweapon.semi>
+  <switchableweapon.burst>点射</switchableweapon.burst>
+  <switchableweapon.firemode.primary>主弹槽</switchableweapon.firemode.primary>
+  <switchableweapon.firemode.secondary>副弹槽</switchableweapon.firemode.secondary>
+  <switchableweapon.firemode.misc>弹槽 [ModeNum]</switchableweapon.firemode.misc>
+  <srw.switchkey>切换弹药来源</srw.switchkey>
+  <srw.switchkey.tooltip>瞄准时切换当前弹药来源。</srw.switchkey.tooltip>
+  <srw.firemodeswitchkey>切换射击模式</srw.firemodeswitchkey>
+  <srw.firemodeswitchkey.tooltip>瞄准时切换射击模式。</srw.firemodeswitchkey.tooltip>
+  <srw.caculatorsteppersecond>弹道每秒采样次数</srw.caculatorsteppersecond>
+  <srw.caculatorsteppersecond.tooltip>每秒模拟的弹道采样点数。</srw.caculatorsteppersecond.tooltip>
   <vce.ammoloader.plan>编排</vce.ammoloader.plan>
   <vce.ammoloader.loadpreset>加载预设</vce.ammoloader.loadpreset>
   <vce.ammoloader.delete>×</vce.ammoloader.delete>
@@ -32,6 +49,19 @@
   <vce.ammoloader.check>装填检查</vce.ammoloader.check>
   <vce.ammoloader.needstock>需求 / 库存</vce.ammoloader.needstock>
   <vce.ammoloader.targetslot>目标弹匣</vce.ammoloader.targetslot>
+  <vce.ammoloader.loadall>批量装填</vce.ammoloader.loadall>
+  <vce.ammoloader.unloadall>批量回库</vce.ammoloader.unloadall>
+  <vce.ammoloader.loadallhint>按槽位顺序应用当前编排，跳过已满、不兼容或库存不足的弹匣。输出槽放不下的留在机架。</vce.ammoloader.loadallhint>
+  <vce.ammoloader.unloadallhint>将机架内所有弹匣的内容退回库存。</vce.ammoloader.unloadallhint>
+  <vce.ammoloader.search>搜索</vce.ammoloader.search>
+  <vce.ammoloader.searchhint>按名称或标识符筛选库存</vce.ammoloader.searchhint>
+  <vce.ammoloader.nomatch>没有匹配的库存</vce.ammoloader.nomatch>
+  <vce.ammoloader.missing>缺少</vce.ammoloader.missing>
+  <vce.ammoloader.eligible>可处理弹匣</vce.ammoloader.eligible>
+  <vce.ammoloader.completed>完成</vce.ammoloader.completed>
+  <vce.ammoloader.skipped>跳过</vce.ammoloader.skipped>
+  <vce.ammoloader.retained>留在机架</vce.ammoloader.retained>
+  <vce.ammoloader.stale>库存已变化，请核对后重试</vce.ammoloader.stale>
   <vce.ammoloader.load>开始装填</vce.ammoloader.load>
   <vce.ammoloader.confirmreplace>当前编排有未保存的修改，确定覆盖并加载所选预设？</vce.ammoloader.confirmreplace>
   <vce.ammoloader.nopresets>暂无兼容预设</vce.ammoloader.nopresets>

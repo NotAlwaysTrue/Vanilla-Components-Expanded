@@ -49,7 +49,7 @@ Harmony patches track physical projectiles and throwables when they launch:
 
 Every frame in `Update` (after `base.Update` handled power):
 
-1. Return immediately when the device has `Condition <= 0`, is off, or is in an inventory without `functionininventory`.
+1. Return immediately when the device has `Condition <= 0`, is off, lacks required power, or is in an inventory without `functionininventory`.
 2. Ignore targets the device already checked on this flight. For the remaining airborne targets, apply the filters:
    distance `> range`; size outside `minsize..maxsize`; speed outside `minspeed..maxspeed`;
    mass outside `minmass..maxmass`; not approaching while `interceptonlyapproaching`; or
@@ -58,7 +58,7 @@ Every frame in `Update` (after `base.Update` handled power):
 3. Record the target for this flight, then **in this order**:
    - `Item.Use(deltaTime)`: triggers the device's own `OnUse` status effects;
    - `createexplosiononintercept` -> `explosion.Explode(...)` at the target position;
-   - chance roll: `Rand(Sync=ServerAndClient).NextSingle() > probility` -> skip the remaining steps;
+   - chance roll: `Rand(Sync=ServerAndClient).NextSingle() >= probility` -> skip the remaining steps;
    - `useonintercept` -> `target.Use(deltaTime)`;
    - `removeonintercept` -> queue the target for removal;
    - `target.Condition -= reducedcondition`.

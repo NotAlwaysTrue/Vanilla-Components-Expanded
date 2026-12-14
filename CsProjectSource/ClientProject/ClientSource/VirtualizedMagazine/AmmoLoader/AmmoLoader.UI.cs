@@ -20,7 +20,9 @@ public sealed partial class AmmoLoader
     private GUIFrame? sequenceArea, startSectionFrame, endSectionFrame;
     private GUIListBox? startSectionList, endSectionList;
     private GUIButton? startSectionHeader, endSectionHeader;
-    private GUITextBox? presetName;
+    private GUITextBox? presetName, stockSearch;
+    private bool filterDirty;
+    private GUIButton? loadAllButton, unloadAllButton;
     private GUITextBlock? targetLabel, draftLabel, stockSummary, presetScope, checkAmountHeader;
     private GUIButton? loadButton, unloadButton, presetLoadButton, saveButton, clearButton, presetDelete;
     // Presets that only exist in this machine's folder are listed greyed out, with an upload button on the right.
@@ -77,24 +79,12 @@ public sealed partial class AmmoLoader
 
     private int PlannedRounds => startSection.Sum(r => r.Count) + draft.Sum(r => r.Count) + endSection.Sum(r => r.Count);
 
-    /// <summary>Every round in firing order (top of the sequence first): start, main, end.</summary>
-    private string[] AllRounds()
+    private void LoadDraft(bool all)
     {
-        var start = AmmoPlan.Expand(startSection).ToList();
-        var main = AmmoPlan.Expand(draft).ToList();
-        var end = AmmoPlan.Expand(endSection).ToList();
-        if (!autoRepeat || main.Count == 0 || Target == null) { return [.. start, .. main, .. end]; }
-        // MagazinePrefab.CreateAmmoArray semantics: the main section repeats into the space the other two leave free.
-        // An authored main section that is already longer than that space is kept as is (the server trims the head).
-        int free = Math.Max(0, DraftCapacity - start.Count - end.Count);
-        IEnumerable<string> middle = free > main.Count
-            ? Enumerable.Range(0, free).Select(i => main[i % main.Count])
-            : main;
-        return [.. start, .. middle, .. end];
+        message = "";
+        RequestTemplate(startSection.ToArray(), draft.ToArray(), endSection.ToArray(), autoRepeat, all);
+        uiDirty = true;
     }
-
-    /// <summary>The plan sent to the server and stored in presets: rounds in firing order, adjacent duplicates merged.</summary>
-    private AmmoRun[] FullPlan() => AmmoPlan.Compact(AllRounds()).ToArray();
 
     private LocalizedString L(string key, string? fallback = null)
     {
@@ -113,6 +103,7 @@ public sealed partial class AmmoLoader
     {
         if (GuiFrame == null) { return; }
         string name = presetName?.Text ?? "";
+        string filter = stockSearch?.Text ?? "";
         GuiFrame.ClearChildren();
         ioFrame = null;
         presetFrame = null;
@@ -242,13 +233,17 @@ public sealed partial class AmmoLoader
         // Magazine contents and ammo pickup share one column, named Output.
         var magazine = Column(upper, magazineWidth, listInset);
         targetLabel = Label(magazine, L("currentmagazine"), 0.055f);
-        actualList = List(magazine, 0.65f);
+        actualList = List(magazine, 0.58f);
         actualList.ToolTip = L("topfirst");
         var magazineActions = Row(magazine, 0.08f);
         unloadButton = Button(magazineActions, "unload", 0.49f, 1,
             () => { message = ""; RequestUnload(); uiDirty = true; });
-        loadButton = Button(magazineActions, "load", 0.49f, 1,
-            () => { message = ""; RequestLoad(FullPlan()); uiDirty = true; });
+        loadButton = Button(magazineActions, "load", 0.49f, 1, () => LoadDraft(false));
+        var rackActions = Row(magazine, 0.08f);
+        unloadAllButton = Button(rackActions, "unloadall", 0.49f, 1, () => Send(Command.UnloadAll));
+        loadAllButton = Button(rackActions, "loadall", 0.49f, 1, () => LoadDraft(true));
+        loadAllButton.ToolTip = L("loadallhint");
+        unloadAllButton.ToolTip = L("unloadallhint");
         // The repeat switch belongs to the magazine contents it affects, so it sits under the load buttons.
         var repeatRow = Row(magazine, 0.07f);
         repeatRow.RelativeSpacing = 0;
@@ -257,13 +252,17 @@ public sealed partial class AmmoLoader
         {
             Selected = autoRepeat,
             ToolTip = L("autorepeathint"),
-            OnSelected = box => { autoRepeat = box.Selected; uiDirty = true; return true; }
+            OnSelected = box => { autoRepeat = box.Selected; draftDirty = true; uiDirty = true; return true; }
         };
 
         var lower = PanelRow(root.Rect.Height - upperHeight - gap);
         var supply = Column(lower, supplyWidth, listInset);
         var supplyOptions = Row(supply, 0.14f);
-        stockSummary = Label(supplyOptions, "", 1);
+        stockSummary = Label(supplyOptions, "", 1, 0.60f);
+        Label(supplyOptions, L("search"), 1, 0.09f);
+        stockSearch = new GUITextBox(new RectTransform(new Vector2(0.27f, 1), supplyOptions.RectTransform),
+            filter, font: GUIStyle.SmallFont) { MaxTextLength = 64, ToolTip = L("searchhint") };
+        stockSearch.OnTextChanged += (_, _) => { filterDirty = true; message = ""; return true; };
         stockList = List(supply, 0.84f);
         stockList.ToolTip = L("addhint");
         stockList.Spacing = (int)(4 * GUI.Scale);
@@ -338,7 +337,9 @@ public sealed partial class AmmoLoader
         int spacing = Math.Max(2, (int)(6 * GUI.Scale));
         var row = holder.RectTransform.Parent;
         // Slot 0 starts CaptionGap below the row top and every slot is followed by its indicator gap.
-        int centerY = CaptionGap + 2 * slot + SlotRowGap(slot) * 3 / 2;
+        int centerY = TargetSlotCount == 2
+            ? CaptionGap + slot + SlotRowGap(slot) / 2
+            : CaptionGap + 2 * slot + SlotRowGap(slot) * 3 / 2;
         int blockHeight = size * 2 + spacing;
         // Beside the slot column (never on the panel outline) and lifted so the pair reads as one column above the gap.
         var block = new GUILayoutGroup(new RectTransform(new Point(size, blockHeight), row, Anchor.TopLeft)
@@ -634,11 +635,19 @@ public sealed partial class AmmoLoader
     public override void AddToGUIUpdateList(int order = 0)
     {
         // Rebuild before collection: HUD updates run later, leaving detached rows in this frame's update/draw list.
-        if (uiDirty && presetList != null && GUI.KeyboardDispatcher.Subscriber is not GUITextBox &&
+        if (uiDirty && presetList != null &&
+            (GUI.KeyboardDispatcher.Subscriber is not GUITextBox || GUI.KeyboardDispatcher.Subscriber == stockSearch) &&
             presetList.DraggedElement == null && sequenceList?.DraggedElement == null)
         {
             RefreshUI();
             uiDirty = false;
+            filterDirty = false;
+        }
+        else if (filterDirty && stockList != null)
+        {
+            RefreshStock(Target, QuoteSupply(AmmoStock.Count(Preview())));
+            stockList.UpdateScrollBarSize();
+            filterDirty = false;
         }
         if (GuiFrame?.GetChild<GUIDragHandle>() is { } dragHandle)
         {
@@ -650,6 +659,15 @@ public sealed partial class AmmoLoader
 
     public override void UpdateHUDComponentSpecific(Character character, float deltaTime, Camera cam)
     {
+        if (PlayerInput.PrimaryMouseButtonDown() && TargetContainer?.Inventory?.visualSlots is { } slots &&
+            ioFrame is { Visible: true })
+        {
+            var point = PlayerInput.MousePosition.ToPoint();
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i].Rect.Contains(point)) { RequestSelectSlot(i); break; }
+            }
+        }
         UpdateTargetGlow();
         if (presetList == null) { CreateGUI(); }
         if (saveButton != null)
@@ -661,7 +679,13 @@ public sealed partial class AmmoLoader
         // Tile state depends on stock and output space, which change slowly. Re-checking every tile every frame ran one
         // inventory query per stock type; a quarter second is faster than the player can notice.
         withdrawRefreshTimer -= deltaTime;
-        if (withdrawRefreshTimer <= 0) { withdrawRefreshTimer = 0.25f; UpdateWithdrawalButtons(); }
+        if (withdrawRefreshTimer <= 0)
+        {
+            withdrawRefreshTimer = 0.25f;
+            UpdateWithdrawalButtons();
+            // Magazine pages may arrive after the stock snapshot. Refresh even if the selected slot didn't change.
+            if (!IsAuthority && ObserveRack()) { uiDirty = true; }
+        }
         UpdateStockGesture();
         var target = Target;
         bool synchronized = IsSynchronized;
@@ -692,7 +716,7 @@ public sealed partial class AmmoLoader
         }
     }
 
-    private bool CanAddToPlan(string id) => IsCompatible(Target, id) && PlannedRounds < DraftCapacity;
+    private bool CanAddToPlan(string id) => IsCompatible(Target, id) && PlannedRounds < AmmoPlan.MaxRounds;
 
     private GUIButton? StockTileAt(Point mouse) =>
         stockList?.Content.Children.OfType<GUIButton>().FirstOrDefault(tile => tile.Enabled && tile.Rect.Contains(mouse));
@@ -768,8 +792,7 @@ public sealed partial class AmmoLoader
         // Keep the preset's own start/end sections: the new round joins the main section.
         var (start, main, end) = MagazinePresetLibrary.GetSections(preset);
         var updatedMain = AmmoPlan.Compact([.. AmmoPlan.Expand(main), gestureId]);
-        var plan = AmmoPlan.Compact([.. AmmoPlan.Expand(start), .. AmmoPlan.Expand(updatedMain), .. AmmoPlan.Expand(end)]);
-        if (!AmmoPlan.IsValid(plan, AmmoPlan.MaxRounds))
+        if (!AmmoPlan.ValidSections(start, updatedMain, end))
         {
             message = L("invalidplan").Value;
             uiDirty = true;
@@ -778,7 +801,7 @@ public sealed partial class AmmoLoader
         string name = MagazinePresetLibrary.GetName(preset);
         // The authority edits the library directly; clients ask the server, which owns the files.
         if (MagazinePresetLibrary.IsAuthority) { MagazinePresetLibrary.AppendToMain(preset, gestureId); PresetChanged(); }
-        else { RequestSavePreset(name, start, updatedMain.ToArray(), end); }
+        else { RequestSavePreset(name, start, updatedMain.ToArray(), end, preset.AutoRepeat); }
         message = L("saved").Value;
         uiDirty = true;
     }
@@ -810,6 +833,100 @@ public sealed partial class AmmoLoader
         if (gestureGhost == null) { return; }
         gestureGhost.Parent?.RemoveChild(gestureGhost);
         gestureGhost = null;
+    }
+
+    private string[] Preview() => AmmoPlan.Fit(startSection, draft, endSection, autoRepeat && Target != null, DraftCapacity);
+
+    private void RefreshStock(VirtualizedMagazine? target, SupplyQuote quote)
+    {
+        stockList!.Content.ClearChildren();
+        string search = stockSearch?.Text.Trim() ?? "";
+        var stock = Stock;
+        var supplied = SuppliedAmmo(quote);
+        var visibleStock = stock.Counts.Keys.Concat(supplied.Keys).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(id => target == null || IsCompatible(target, id))
+            .Where(id => search.Length == 0 || id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                AmmoName(id).Contains(search, StringComparison.CurrentCultureIgnoreCase)).OrderBy(AmmoName)
+            .Select(id => new KeyValuePair<string, int>(id, stock[id])).ToArray();
+        stockList.UseGridLayout = visibleStock.Length > 0;
+        stockList.ToolTip = L("addhint");
+        bool hasSupply = supplies.Length > 0;
+        stockSummary!.Text = message.Length > 0 ? message : $"{L(hasSupply ? "availableammo" : target == null ? "allstock" : "compatiblestock")} | {visibleStock.Length} {L("types")} | {(hasSupply ? L("stored") + " " : "")}{visibleStock.Sum(p => (long)p.Value):N0} {L("rounds")}";
+        stockSummary.ToolTip = stockSummary.Text + (hasSupply ? "\n" + L("supplyhint") + "\n" +
+            string.Join("\n", supplies.Select(p => $"{AmmoName(p.Prefab)} | {p.Amount:N2}/{p.Capacity:N2}")) : "");
+        if (visibleStock.Length == 0) { TextRow(stockList, L(search.Length == 0 ? "emptystock" : "nomatch").Value); }
+        int stockCellSize = (int)(72 * GUI.Scale);
+        // One pass over the prefab list for every visible stock type instead of one scan per tile.
+        var packages = FindWithdrawalPackages(visibleStock.Select(p => p.Key.ToIdentifier()).ToHashSet());
+        foreach (var p in visibleStock)
+        {
+            bool fromSupply = supplied.TryGetValue(p.Key, out int available);
+            string stockCaption = UseSupplyStorage
+                ? L("stockandsupply").Value.Replace("[stock]", p.Value.ToString()).Replace("[supply]", available.ToString())
+                : $"{p.Value:N0}";
+            int stockCaptionHeight = (int)((stockCaption.Contains('\n') ? 30 : 16) * GUI.Scale);
+            int stockImageHeight = stockCellSize - stockCaptionHeight;
+            var prefab = ItemPrefab.FindByIdentifier(p.Key.ToIdentifier()) as ItemPrefab;
+            var package = packages.GetValueOrDefault(p.Key.ToIdentifier());
+            bool canWithdraw = IsSynchronized && WithdrawalProblem(p.Key, package) == "withdraw";
+            var tile = new GUIButton(new RectTransform(new Point(stockCellSize), stockList.Content.RectTransform, isFixedSize: true),
+                style: "GUIButtonSmallFreeScale")
+            {
+                UserData = (p.Key, package),
+                OnClicked = (_, _) => true,
+                Enabled = canWithdraw || CanAddToPlan(p.Key)
+            };
+            BindStockTooltip(tile, prefab, AmmoName(p.Key), () =>
+                (fromSupply ? $"{L("stored").Value}: {p.Value:N0}\n{L("supplied").Value}: {available:N0}\n" : "") +
+                L(canWithdraw ? "clickwithdraw" : "addhint").Value);
+            if (prefab != null && (prefab.InventoryIcon ?? prefab.Sprite) is { } icon)
+            {
+                new GUIImage(new RectTransform(new Point((int)(stockCellSize * 0.8f), stockImageHeight),
+                    tile.RectTransform, Anchor.TopCenter), icon, scaleToFit: true)
+                {
+                    CanBeFocused = false,
+                    UserData = icon == prefab.InventoryIcon ? prefab.InventoryIconColor : prefab.SpriteColor,
+                    Color = (icon == prefab.InventoryIcon ? prefab.InventoryIconColor : prefab.SpriteColor) * (tile.Enabled ? 1f : 0.4f)
+                };
+            }
+            else
+            {
+                new GUITextBlock(new RectTransform(new Point(stockCellSize, stockImageHeight), tile.RectTransform, Anchor.TopCenter),
+                    AmmoName(p.Key), font: GUIStyle.SmallFont, textAlignment: Alignment.Center, wrap: true)
+                { CanBeFocused = false, AutoScaleHorizontal = true };
+            }
+            new GUITextBlock(new RectTransform(new Point(stockCellSize, stockCaptionHeight), tile.RectTransform, Anchor.BottomRight),
+                stockCaption,
+                font: GUIStyle.SmallFont, textAlignment: Alignment.BottomRight)
+            {
+                CanBeFocused = false,
+                AutoScaleHorizontal = !UseSupplyStorage,
+                Shadow = true,
+                TextScale = UseSupplyStorage ? 0.75f : 1f,
+                Padding = new Vector4(4 * GUI.Scale, 0, 4 * GUI.Scale, 2 * GUI.Scale)
+            };
+        }
+    }
+
+    private void RefreshRackActions()
+    {
+        var (eligible, rounds, demand) = RackDemand(startSection, draft, endSection, autoRepeat);
+        var quote = QuoteSupply(demand);
+        var lines = new List<string> { L("loadallhint").Value, $"{L("eligible")} {eligible} · {rounds} {L("rounds")}" };
+        foreach (var (id, count) in demand.OrderBy(p => AmmoName(p.Key)))
+        {
+            int deficit = supplyByAmmo.ContainsKey(id) ? 0 : Math.Max(0, count - Stock[id]);
+            lines.Add($"{AmmoName(id)} × {count}" + (deficit > 0 ? $" · {L("missing")} {deficit}" : ""));
+        }
+        foreach (var pool in supplies)
+        {
+            if (!quote.Pools.TryGetValue(pool.Id, out double cost)) { continue; }
+            lines.Add($"{AmmoName(pool.Prefab)} {cost:N2} / {pool.Amount:N2}" +
+                (cost > pool.Amount ? $" · {L("missing")} {cost - pool.Amount:N2}" : ""));
+        }
+        loadAllButton!.ToolTip = string.Join("\n", lines);
+        loadAllButton.Enabled = Ready && IsSynchronized && savePlanValid && eligible > 0;
+        unloadAllButton!.Enabled = Ready && IsSynchronized && RackMagazines().Any(m => m.LoadedCount > 0);
     }
 
     private void RefreshUI()
@@ -877,7 +994,7 @@ public sealed partial class AmmoLoader
         startSectionList!.Content.ClearChildren();
         sequenceList!.Content.ClearChildren();
         endSectionList!.Content.ClearChildren();
-        var rounds = AllRounds();
+        var rounds = Preview();
         int startCount = startSection.Sum(r => r.Count);
         int mainCount = draft.Sum(r => r.Count);
         int endCount = endSection.Sum(r => r.Count);
@@ -889,7 +1006,7 @@ public sealed partial class AmmoLoader
             if (startCount == 0) { HintRow(startSectionList, L("addhint"), startRowHeight); }
             AddSequenceRows(startSectionList, SectionStart, startSection, 0, target, startRowHeight);
         }
-        if (rounds.Length == 0) { TextRow(sequenceList, L("addhint").Value); }
+        if (planned == 0) { TextRow(sequenceList, L("addhint").Value); }
         AddSequenceRows(sequenceList, SectionMain, draft, startCount, target, SequenceRowHeight);
         endSectionHeader!.Text = SectionHeaderText("endsection", endCount, showEndSection);
         endSectionList.Visible = showEndSection;
@@ -900,72 +1017,9 @@ public sealed partial class AmmoLoader
         }
         // Re-derive the block heights from the rows that now exist, so a block always fits what it holds.
         LayoutSequenceArea();
-        stockList!.Content.ClearChildren();
-        // A magazine of 4096 rounds expands to 4096 strings; only the part that can still fit matters here.
-        var demand = AmmoStock.Count(rounds.Length <= capacity ? rounds : rounds[^capacity..]);
+        var demand = AmmoStock.Count(rounds);
         var quote = QuoteSupply(demand);
-        var supplied = SuppliedAmmo(quote);
-        var visibleStock = stock.Counts.Keys.Concat(supplied.Keys).Distinct(StringComparer.OrdinalIgnoreCase)
-            .Where(id => target == null || IsCompatible(target, id)).OrderBy(AmmoName)
-            .Select(id => new KeyValuePair<string, int>(id, stock[id])).ToArray();
-        stockList.UseGridLayout = visibleStock.Length > 0;
-        stockList.ToolTip = L("addhint");
-        bool hasSupply = supplies.Length > 0;
-        stockSummary!.Text = message.Length > 0 ? message : $"{L(hasSupply ? "availableammo" : target == null ? "allstock" : "compatiblestock")} | {visibleStock.Length} {L("types")} | {(hasSupply ? L("stored") + " " : "")}{visibleStock.Sum(p => (long)p.Value):N0} {L("rounds")}";
-        stockSummary.ToolTip = stockSummary.Text + (hasSupply ? "\n" + L("supplyhint") + "\n" +
-            string.Join("\n", supplies.Select(p => $"{AmmoName(p.Prefab)} | {p.Amount:N2}/{p.Capacity:N2}")) : "");
-        if (visibleStock.Length == 0) { TextRow(stockList, L("emptystock").Value); }
-        int stockCellSize = (int)(72 * GUI.Scale);
-        // One pass over the prefab list for every visible stock type instead of one scan per tile.
-        var packages = FindWithdrawalPackages(visibleStock.Select(p => p.Key.ToIdentifier()).ToHashSet());
-        foreach (var p in visibleStock)
-        {
-            bool fromSupply = supplied.TryGetValue(p.Key, out int available);
-            string stockCaption = UseSupplyStorage
-                ? L("stockandsupply").Value.Replace("[stock]", p.Value.ToString()).Replace("[supply]", available.ToString())
-                : $"{p.Value:N0}";
-            int stockCaptionHeight = (int)((stockCaption.Contains('\n') ? 30 : 16) * GUI.Scale);
-            int stockImageHeight = stockCellSize - stockCaptionHeight;
-            var prefab = ItemPrefab.FindByIdentifier(p.Key.ToIdentifier()) as ItemPrefab;
-            var package = packages.GetValueOrDefault(p.Key.ToIdentifier());
-            bool canWithdraw = IsSynchronized && WithdrawalProblem(p.Key, package) == "withdraw";
-            var tile = new GUIButton(new RectTransform(new Point(stockCellSize), stockList.Content.RectTransform, isFixedSize: true),
-                style: "GUIButtonSmallFreeScale")
-            {
-                UserData = (p.Key, package),
-                OnClicked = (_, _) => true,
-                Enabled = canWithdraw || CanAddToPlan(p.Key)
-            };
-            BindStockTooltip(tile, prefab, AmmoName(p.Key), () =>
-                (fromSupply ? $"{L("stored").Value}: {p.Value:N0}\n{L("supplied").Value}: {available:N0}\n" : "") +
-                L(canWithdraw ? "clickwithdraw" : "addhint").Value);
-            if (prefab != null && (prefab.InventoryIcon ?? prefab.Sprite) is { } icon)
-            {
-                new GUIImage(new RectTransform(new Point((int)(stockCellSize * 0.8f), stockImageHeight),
-                    tile.RectTransform, Anchor.TopCenter), icon, scaleToFit: true)
-                {
-                    CanBeFocused = false,
-                    UserData = icon == prefab.InventoryIcon ? prefab.InventoryIconColor : prefab.SpriteColor,
-                    Color = (icon == prefab.InventoryIcon ? prefab.InventoryIconColor : prefab.SpriteColor) * (tile.Enabled ? 1f : 0.4f)
-                };
-            }
-            else
-            {
-                new GUITextBlock(new RectTransform(new Point(stockCellSize, stockImageHeight), tile.RectTransform, Anchor.TopCenter),
-                    AmmoName(p.Key), font: GUIStyle.SmallFont, textAlignment: Alignment.Center, wrap: true)
-                { CanBeFocused = false, AutoScaleHorizontal = true };
-            }
-            new GUITextBlock(new RectTransform(new Point(stockCellSize, stockCaptionHeight), tile.RectTransform, Anchor.BottomRight),
-                stockCaption,
-                font: GUIStyle.SmallFont, textAlignment: Alignment.BottomRight)
-            {
-                CanBeFocused = false,
-                AutoScaleHorizontal = !UseSupplyStorage,
-                Shadow = true,
-                TextScale = UseSupplyStorage ? 0.75f : 1f,
-                Padding = new Vector4(4 * GUI.Scale, 0, 4 * GUI.Scale, 2 * GUI.Scale)
-            };
-        }
+        RefreshStock(target, quote);
         checkList!.Content.ClearChildren();
         var checkAmounts = new List<GUITextBlock> { checkAmountHeader! };
         var checkNames = new List<GUITextBlock>();
@@ -977,7 +1031,9 @@ public sealed partial class AmmoLoader
             var name = AmmoLabel(row, id, AmmoName(id));
             name.ToolTip = id;
             checkNames.Add(name);
-            var amounts = CheckAmountLabel(row, $"{needed} / {stock[id]}");
+            int missing = Math.Max(0, needed - stock[id]);
+            var amounts = CheckAmountLabel(row, missing == 0 ? $"{needed} / {stock[id]}" : $"{needed} / {stock[id]} (−{missing})");
+            if (missing > 0) { amounts.ToolTip = $"{L("missing")} {missing}"; }
             checkAmounts.Add(amounts);
             if (!IsCompatible(target, id) || (needed > stock[id] && !quote.CanLoad)) { amounts.TextColor = Color.OrangeRed; }
         }
@@ -989,7 +1045,12 @@ public sealed partial class AmmoLoader
             var amounts = CheckAmountLabel(row, $"{used:N2} / {pool.Amount:N1}");
             checkAmounts.Add(amounts);
             amounts.ToolTip = L("supplycost");
-            if (used > pool.Amount) { amounts.TextColor = Color.OrangeRed; }
+            if (used > pool.Amount)
+            {
+                amounts.TextColor = Color.OrangeRed;
+                amounts.Text = $"{used:N2} / {pool.Amount:N2} (−{used - pool.Amount:N2})";
+                amounts.ToolTip = $"{L("missing")} {used - pool.Amount:N2}";
+            }
         }
         if (supplyError) { TextRow(checkList, L("supplyerror").Value, Color.OrangeRed); }
         int amountWidth = Math.Max(1, (int)Math.Ceiling(Math.Min(checkList.Content.Rect.Width * 0.43f,
@@ -1019,21 +1080,22 @@ public sealed partial class AmmoLoader
             { Padding = Vector4.Zero, AutoScaleHorizontal = true, CanBeFocused = false };
         }
         magazineCaption!.Text = $"{L("targetslot")} | {TargetSlot + 1}/{Math.Max(1, TargetSlotCount)}";
-        // The arrows sit between the second and third slot, so a shorter rack has nowhere to put them.
-        bool rackSelector = TargetSlotCount >= 3;
+        bool rackSelector = TargetSlotCount > 1;
         slotUpButton!.Visible = slotDownButton!.Visible = rackSelector;
         slotUpButton.Enabled = rackSelector && TargetSlot > 0;
         slotDownButton.Enabled = rackSelector && TargetSlot < TargetSlotCount - 1;
         targetLabel!.Text = target == null
             ? L("currentmagazine")
             : $"{L("currentmagazine")} | {target.LoadedCount}/{target.MaxSize}";
-        draftLabel!.Text = autoRepeat
-            ? $"{L("plan")} | {planned} -> {rounds.Length} {L("rounds")}{(draftDirty ? " *" : "")}"
+        // Preview the same tail that the machine can apply immediately, even for a partly filled target.
+        int fitting = Math.Min(capacity, rounds.Length);
+        draftLabel!.Text = autoRepeat || fitting != planned
+            ? $"{L("plan")} | {planned} -> {fitting} {L("rounds")}{(draftDirty ? " *" : "")}"
             : $"{L("plan")} | {planned} {L("rounds")}{(draftDirty ? " *" : "")}";
         draftLabel.ToolTip = $"{L("topfirst")}\n{L("dragorder")}\n{L(draftDirty ? "unsaved" : "savedstate")}";
         clearButton!.Enabled = PlannedRounds > 0;
-        // Validate once per rebuild: FullPlan() expands every round into a string list.
-        savePlanValid = AmmoPlan.IsValid(FullPlan(), AmmoPlan.MaxRounds);
+        savePlanValid = AmmoPlan.ValidSections(startSection, draft, endSection);
+        RefreshRackActions();
         string problem = !Ready ? "unavailable" : !IsSynchronized ? "syncing" : target == null ? "nomagazine" :
             target.LoadedCount >= target.MaxSize ? "full" : PlannedRounds == 0 ? "emptyplan" :
             !savePlanValid ? "invalidplan" :
@@ -1061,17 +1123,12 @@ public sealed partial class AmmoLoader
         int position = AmmoPlan.Expand(runs.Take(Math.Clamp(index, 0, runs.Count))).Count();
         rounds.Insert(position, id);
         var next = AmmoPlan.Compact(rounds);
-        if (!AmmoPlan.IsValid(AmmoPlan.Compact(AllRoundsReplacing(section, next)), DraftCapacity)) { return; }
+        if (!AmmoPlan.ValidSections(section == SectionStart ? next : startSection,
+            section == SectionMain ? next : draft, section == SectionEnd ? next : endSection)) { return; }
         runs.Clear();
         runs.AddRange(next);
         DraftChanged();
     }
-
-    /// <summary>Firing order with one section replaced, used to validate an edit before it is applied.</summary>
-    private IEnumerable<string> AllRoundsReplacing(int section, List<AmmoRun> replacement) =>
-        [.. AmmoPlan.Expand(section == SectionStart ? replacement : startSection),
-            .. AmmoPlan.Expand(section == SectionMain ? replacement : draft),
-            .. AmmoPlan.Expand(section == SectionEnd ? replacement : endSection)];
 
     /// <summary>Section and group index a dropped round snaps to: just below the row the pointer is over.</summary>
     private (int Section, int Index) DropTarget(Point mouse)
@@ -1264,7 +1321,7 @@ public sealed partial class AmmoLoader
             var amount = new GUINumberInput(new RectTransform(new Vector2(0.26f, 1), row.RectTransform), NumberType.Int)
             {
                 MinValueInt = 1,
-                MaxValueInt = Math.Max(run.Count, run.Count + DraftCapacity - PlannedRounds),
+                MaxValueInt = Math.Max(run.Count, run.Count + AmmoPlan.MaxRounds - PlannedRounds),
                 IntValue = run.Count
             };
             amount.ToolTip = L("rounds");
@@ -1282,13 +1339,13 @@ public sealed partial class AmmoLoader
         DraftChanged();
     }
 
-    /// <summary>Sets the amount of one group. Growth stops at the free space left in the magazine.</summary>
+    /// <summary>Sets the amount of one group. The template is independent of the current target.</summary>
     private void ChangeRunCount(int section, int index, int count)
     {
         var runs = SectionRuns(section);
         // Clearing a number input temporarily reports zero even with MinValueInt = 1.
         if (count < 1 || index < 0 || index >= runs.Count) { return; }
-        if (count > runs[index].Count && PlannedRounds - runs[index].Count + count > DraftCapacity) { return; }
+        if (count > runs[index].Count && PlannedRounds - runs[index].Count + count > AmmoPlan.MaxRounds) { return; }
         if (count == runs[index].Count) { return; }
         runs[index] = runs[index] with { Count = count };
         DraftChanged();
@@ -1300,8 +1357,7 @@ public sealed partial class AmmoLoader
         if (order.Length != draft.Count || order.Distinct().Count() != order.Length ||
             order.Any(i => i < 0 || i >= draft.Count) || order.SequenceEqual(Enumerable.Range(0, draft.Count))) { return; }
         var reordered = AmmoPlan.Merge(order.Select(i => draft[i]));
-        var plan = AmmoPlan.Merge([.. startSection, .. reordered, .. endSection]);
-        if (!AmmoPlan.IsValid(plan, AmmoPlan.MaxRounds))
+        if (!AmmoPlan.ValidSections(startSection, reordered, endSection))
         {
             message = L("invalidplan").Value;
             uiDirty = true;
@@ -1317,8 +1373,7 @@ public sealed partial class AmmoLoader
         var preset = selectedPreset;
         if (preset == null) { return; }
         var (start, main, end) = MagazinePresetLibrary.GetSections(preset);
-        var plan = AmmoPlan.Compact([.. AmmoPlan.Expand(start), .. AmmoPlan.Expand(main), .. AmmoPlan.Expand(end)]);
-        if (!AmmoPlan.IsValid(plan, AmmoPlan.MaxRounds))
+        if (!AmmoPlan.ValidSections(start, main, end))
         {
             message = L("invalidplan").Value;
             uiDirty = true;
@@ -1333,6 +1388,8 @@ public sealed partial class AmmoLoader
             draft.AddRange(AmmoPlan.Merge(main));
             endSection.Clear();
             endSection.AddRange(AmmoPlan.Merge(end));
+            autoRepeat = preset.AutoRepeat;
+            if (autoRepeatBox != null) { autoRepeatBox.Selected = autoRepeat; }
             selectedPreset = preset;
             presetName!.Text = MagazinePresetLibrary.GetName(preset);
             draftDirty = false;
@@ -1345,9 +1402,8 @@ public sealed partial class AmmoLoader
 
     private void SavePreset()
     {
-        var plan = FullPlan();
         string name = presetName!.Text.Trim();
-        if (name.Length is 0 or > MagazinePresetLibrary.MaxNameLength || !AmmoPlan.IsValid(plan, AmmoPlan.MaxRounds))
+        if (name.Length is 0 or > MagazinePresetLibrary.MaxNameLength || !AmmoPlan.ValidSections(startSection, draft, endSection))
         {
             message = L("invalidpreset").Value;
             uiDirty = true;
@@ -1358,13 +1414,13 @@ public sealed partial class AmmoLoader
         if (MagazinePresetLibrary.IsAuthority)
         {
             selectedPreset = MagazinePresetLibrary.Create(name, SectionRuns(SectionStart), SectionRuns(SectionMain),
-                SectionRuns(SectionEnd));
+                SectionRuns(SectionEnd), autoRepeat);
             PresetChanged();
         }
         else
         {
             RequestSavePreset(name, SectionRuns(SectionStart).ToArray(), SectionRuns(SectionMain).ToArray(),
-                SectionRuns(SectionEnd).ToArray());
+                SectionRuns(SectionEnd).ToArray(), autoRepeat);
         }
 
         draftDirty = false;
@@ -1392,11 +1448,11 @@ public sealed partial class AmmoLoader
         string name = MagazinePresetLibrary.GetName(preset);
         if (MagazinePresetLibrary.IsAuthority)
         {
-            if (MagazinePresetLibrary.Create(name, start, main, end) != null) { PresetChanged(); }
+            if (MagazinePresetLibrary.Create(name, start, main, end, preset.AutoRepeat) != null) { PresetChanged(); }
         }
         else if (IsSynchronized)
         {
-            RequestSavePreset(name, start, main, end);
+            RequestSavePreset(name, start, main, end, preset.AutoRepeat);
         }
         else
         {

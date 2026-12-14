@@ -57,7 +57,7 @@ public sealed class AirburstProjectile : Projectile
             }
         }
 #else
-        if (shooter != null && GameMain.Server.ConnectedClients.Any(c => c.Character == shooter))
+        if (shooter != null && GameMain.Server?.ConnectedClients.Any(c => c.Character == shooter) == true)
         {
             awaitingAim = true;
             if (AirburstNetwork.Take(item.ID, shooter.ID, out float aim)) Accept(shooter, aim);
@@ -104,7 +104,7 @@ public sealed class AirburstProjectile : Projectile
         bool timeMode = mode == FuseMode.Time;
         if (programmedFuse is { } fuse && (timeMode ? age >= fuse.Time : after >= fuse.Range))
         {
-            float fraction = timeMode ? 1 - (age - fuse.Time) / deltaTime :
+            float fraction = timeMode ? (deltaTime > 0 ? 1 - (age - fuse.Time) / deltaTime : 1) :
                 after > before ? (fuse.Range - before) / (after - before) : 1;
             Vector2 point = Vector2.Lerp(previous, current, Math.Clamp(fraction, 0, 1));
             item.SetTransform(point - (item.Submarine?.SimPosition ?? Vector2.Zero), item.body.Rotation);
@@ -128,6 +128,8 @@ public sealed class AirburstProjectile : Projectile
         GameMain.Server?.CreateEntityEvent(item, new Item.ApplyStatusEffectEventData(targetStatusEffectType, this, worldPosition: worldPosition));
 #endif
         ApplyStatusEffects(targetStatusEffectType, 1, user: shooter, worldPosition: worldPosition);
-        Entity.Spawner.AddItemToRemoveQueue(item);
+        if (item.Removed || item.IsInRemoveQueue) { return; }
+        if (Entity.Spawner is { Removed: false } spawner) { spawner.AddItemToRemoveQueue(item); }
+        else { item.Remove(); }
     }
 }

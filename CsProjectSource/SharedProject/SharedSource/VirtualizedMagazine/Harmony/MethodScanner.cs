@@ -39,7 +39,17 @@ namespace VCE_VirtualizedMagazine
         public static void Init()
         {
             ScanAll();
-            AppDomain.CurrentDomain.AssemblyLoad += (_, __) => _dirty = true;
+            AppDomain.CurrentDomain.AssemblyLoad -= OnAssemblyLoad;
+            AppDomain.CurrentDomain.AssemblyLoad += OnAssemblyLoad;
+        }
+
+        private static void OnAssemblyLoad(object? sender, AssemblyLoadEventArgs args) => _dirty = true;
+
+        public static void Dispose()
+        {
+            AppDomain.CurrentDomain.AssemblyLoad -= OnAssemblyLoad;
+            _cache.Clear();
+            _dirty = false;
         }
 
         public static void Refresh()

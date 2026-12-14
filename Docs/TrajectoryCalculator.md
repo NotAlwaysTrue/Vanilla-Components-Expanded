@@ -37,11 +37,8 @@ held, the character cannot aim, a "focus on selected" item view is open, or the 
 
 ```xml
 <Item identifier="sample_marksman_rifle" ...>
-  <RangedWeapon reload="1.2" ProjectileCount="1" />
-
-  <SwitchableRangedWeapon switchableFiremodes="Semi,Burst" shotsPerBurst="3" burstReload="0.15">
-    <TrajectoryCalculator ShouldDrawTrajectory="true" TimeOfFly="2" DrawColor="0,255,0,180" />
-  </SwitchableRangedWeapon>
+  <SwitchableRangedWeapon reload="1.2" ProjectileCount="1" switchableFiremodes="Semi,Burst" shotsPerBurst="3" burstReload="0.15" />
+  <TrajectoryCalculator ShouldDrawTrajectory="true" TimeOfFly="2" DrawColor="0,255,0,180" />
 </Item>
 ```
 

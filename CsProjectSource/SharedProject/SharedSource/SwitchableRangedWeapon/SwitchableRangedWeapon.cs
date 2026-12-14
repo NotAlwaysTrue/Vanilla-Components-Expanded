@@ -1,6 +1,6 @@
 using Barotrauma.Items.Components;
 using Barotrauma.Networking;
-using Microsoft.Xna.Framework;
+using VCE_VirtualizedMagazine;
 
 namespace VCE_SRW
 {
@@ -12,7 +12,7 @@ namespace VCE_SRW
         public int CurrentSelected
         {
             get { return currentselected; }
-            set { currentselected = value; }
+            set { currentProjectileSelected = value; }
         }
 
         private int currentfiremode = 0;
@@ -57,7 +57,7 @@ namespace VCE_SRW
         public int currentProjectileSelected
         {
             get { return currentselected; }
-            set { currentselected = (value <= (maxselectable - 1)) ? value : 0; }
+            set { currentselected = (value >= 0 && value < maxselectable) ? value : 0; }
         }
 
         [Serialize(true, IsPropertySaveable.Yes, alwaysUseInstanceValues: true)]
@@ -116,6 +116,8 @@ namespace VCE_SRW
         public SwitchableRangedWeapon(Item item, ContentXElement element)
             : base(item, element)
         {
+            // The equipped HUD also drives mode switching and trigger release.
+            DrawHudWhenEquipped = element.GetAttributeBool(nameof(DrawHudWhenEquipped), true);
             switchableProjectiles = element.GetAttributeIdentifierArray(nameof(switchableProjectiles), Array.Empty<Identifier>()).ToList();
             switchableSlots = element.GetAttributeIntArray(nameof(switchableSlots), Array.Empty<int>()).ToList();
             List<string> switchableFiremodesStr = element.GetAttributeStringArray(nameof(switchableFiremodes), Array.Empty<string>()).ToList();
@@ -132,9 +134,10 @@ namespace VCE_SRW
             {
                 maxselectable = 1;
             }
-            maxfiremodeselectable = switchableFiremodes.Count();
-            botreload = element.GetAttributeFloat(nameof(botreload), MathHelper.Lerp(reload, reload * 4, 1 - reload));
-            InitProjSpecific(element);
+            maxfiremodeselectable = switchableFiremodes.Count;
+            currentFireModeSelected = element.GetAttributeInt(nameof(currentFireModeSelected), 0);
+            currentProjectileSelected = element.GetAttributeInt(nameof(currentProjectileSelected), 0);
+            BotReload = element.GetAttributeFloat(nameof(botreload), MathHelper.Lerp(reload, reload * 4, 1 - reload));
         }
 
         private List<FireMode> WriteFiremode(List<string> FireModeStr)
@@ -147,7 +150,7 @@ namespace VCE_SRW
             foreach (string FM in FireModeStr)
             {
                 bool success = Enum.TryParse(FM, true, out FireMode fireMode);
-                if (success)
+                if (success && Enum.IsDefined(fireMode))
                 {
                     TempFireMode.Add(fireMode);
                 }
@@ -156,10 +159,8 @@ namespace VCE_SRW
                     DebugConsole.AddWarning($"Invalid FireMode {FM} found in {this.item.Name}");
                 }
             }
-            return TempFireMode;
+            return TempFireMode.Count == 0 ? [FireMode.Auto] : TempFireMode;
         }
-
-        partial void InitProjSpecific(ContentXElement rangedWeaponElement);
 
         public override bool Use(float deltaTime, Character? character = null)
         {
@@ -206,7 +207,7 @@ namespace VCE_SRW
             {
                 //Examples, assuming 40 weapon skill required: 1 - 40/40 = 0 ... 1 - 0/40 = 1 ... 1 - 20 / 40 = 0.5
                 float reloadFailure = MathHelper.Clamp(1 - (weaponSkill / ReloadSkillRequirement), 0, 1);
-                baseReloadTime = MathHelper.Lerp(reload, ReloadNoSkill, reloadFailure);
+                baseReloadTime = MathHelper.Lerp(baseReloadTime, ReloadNoSkill, reloadFailure);
             }
 
             if (character.IsDualWieldingRangedWeapons())
@@ -214,7 +215,7 @@ namespace VCE_SRW
                 baseReloadTime *= Math.Max(1f, ApplyDualWieldPenaltyReduction(character, DualWieldReloadTimePenaltyMultiplier, neutralValue: 1f));
             }
 
-            ReloadTimer = baseReloadTime / (1 + character?.GetStatValue(StatTypes.RangedAttackSpeed) ?? 0f);
+            ReloadTimer = baseReloadTime / (1 + character.GetStatValue(StatTypes.RangedAttackSpeed));
             ReloadTimer /= 1f + item.GetQualityModifier(Quality.StatType.FiringRateMultiplier);
 
             CurrentChargeTime = 0f;
@@ -237,14 +238,25 @@ namespace VCE_SRW
 
             for (int i = 0; i < ProjectileCount; i++)
             {
-                Projectile projectile = FindProjectile(triggerOnUseOnContainers: true);
+                Item? onUseTarget = null;
+                Projectile? projectile = SelectProjectile(ref onUseTarget, true);
                 if (projectile == null)
                 {
-                    LastProjectile = null;
-                    return false;
+                    if (i == 0)
+                    {
+                        LastProjectile = null;
+                        return false;
+                    }
+                    break;
                 }
 
-                projectile.Spread += ProjectileSpreadModifier;
+                VirtualizedMagazine? magazine = GetVirtualizedMagazine(projectile);
+                if (magazine != null && projectile is VirtualizedProjectile virtualProjectile)
+                {
+                    virtualProjectile.EnsureProjectileData(magazine.TopIdentifier);
+                }
+
+                float originalSpread = projectile.Spread;
                 Vector2 barrelPos = TransformedBarrelPos + item.body.SimPosition;
                 float rotation = (Item.body.Dir == 1.0f) ? Item.body.Rotation : Item.body.Rotation - MathHelper.Pi;
                 float spread = GetSpread(character) * projectile.GetSpreadFromPool();
@@ -258,7 +270,7 @@ namespace VCE_SRW
                     lastProjectile?.Item.GetComponent<Rope>()?.Snap();
                 }
 
-                float rangedAttackMultiplier = character?.GetStatValue(StatTypes.RangedAttackMultiplier) ?? 0;
+                float rangedAttackMultiplier = character.GetStatValue(StatTypes.RangedAttackMultiplier);
                 float damageMultiplier = (1f + item.GetQualityModifier(Quality.StatType.FirepowerMultiplier) + rangedAttackMultiplier) * WeaponDamageModifier;
                 projectile.Launcher = item;
                 ignoredBodies.Clear();
@@ -283,72 +295,95 @@ namespace VCE_SRW
                     }
                 }
                 projectile.Item.body.Dir = Item.body.Dir;
-                projectile.Shoot(character, character.AnimController.AimSourceSimPos, barrelPos, rotation + spread, ignoredBodies: ignoredBodies.ToList(), createNetworkEvent: false, damageMultiplier, LaunchImpulse);
-                projectile.Item.GetComponent<Rope>()?.Attach(Item, projectile.Item);
-                if (projectile.Item.body != null)
+                try
                 {
-                    if (i == 0)
-                    {
-                        Item.body.ApplyLinearImpulse(new Vector2((float)Math.Cos(projectile.Item.body.Rotation), (float)Math.Sin(projectile.Item.body.Rotation)) * Item.body.Mass * -50.0f, maxVelocity: NetConfig.MaxPhysicsBodyVelocity);
-                    }
-                    projectile.Item.body.ApplyTorque(projectile.Item.body.Mass * degreeOfFailure * 20.0f * projectile.GetSpreadFromPool());
+                    projectile.Spread = originalSpread + ProjectileSpreadModifier;
+                    projectile.Shoot(character, character.AnimController.AimSourceSimPos, barrelPos, rotation + spread, ignoredBodies: ignoredBodies.ToList(), createNetworkEvent: false, damageMultiplier, LaunchImpulse);
                 }
-                Item.RemoveContained(projectile.Item);
+                finally
+                {
+                    projectile.Spread = originalSpread;
+                }
+                if (magazine != null)
+                {
+                    if (i == 0) { ApplyRecoil(rotation + spread); }
+                    magazine.Use(deltaTime, character);
+                }
+                else
+                {
+                    projectile.Item.GetComponent<Rope>()?.Attach(Item, projectile.Item);
+                    if (projectile.Item.body != null)
+                    {
+                        if (i == 0) { ApplyRecoil(projectile.Item.body.Rotation); }
+                        projectile.Item.body.ApplyTorque(projectile.Item.body.Mass * degreeOfFailure * 20.0f * projectile.GetSpreadFromPool());
+                    }
+                    Item.RemoveContained(projectile.Item);
+                }
+                onUseTarget?.ApplyStatusEffects(ActionType.OnUse, 1.0f);
                 LastProjectile = projectile;
             }
 
             LaunchProjSpecific();
 
-            //TODO: Add random time multiplier for Bots
-            BotReloadTimer = (botreload / (1 + character?.GetStatValue(StatTypes.RangedAttackSpeed) ?? 0));
-            triggerreleased = false;
+            BotReloadTimer = BotReload / (1 + character.GetStatValue(StatTypes.RangedAttackSpeed));
+            triggerReleased = false;
             roundsshot += 1;
 
             return true;
         }
 
-        public new Projectile FindProjectile(bool triggerOnUseOnContainers = false)
+        partial void LaunchProjSpecific();
+
+        private void ApplyRecoil(float rotation)
         {
-            Inventory itemInv = item.ownInventory;
-            Item projectileitem = null;
-            if (switchableSlots.Count > 0 || switchableProjectiles.Count == 0)
+            Vector2 direction = new(MathF.Cos(rotation), MathF.Sin(rotation));
+            Item.body.ApplyLinearImpulse(direction * Item.body.Mass * -50.0f, maxVelocity: NetConfig.MaxPhysicsBodyVelocity);
+        }
+
+        public new Projectile? FindProjectile(bool triggerOnUseOnContainers = false)
+        {
+            Item? container = null;
+            return SelectProjectile(ref container, triggerOnUseOnContainers);
+        }
+
+        protected virtual Projectile? SelectProjectile(ref Item? onUseTarget, bool triggerOnUseOnContainers)
+        {
+            if (item.OwnInventory is not { } inventory) { return null; }
+            bool Usable(Item round)
             {
-                int slotIndex = currentselected < switchableSlots.Count ? switchableSlots[currentselected] : 0;
-                Item slotItem = itemInv?.GetItemAt(slotIndex);
-                if (slotItem?.GetComponent<Projectile>() != null)
+                if (round.GetComponent<Projectile>() is not { } projectile || round.body == null) { return false; }
+                if (checkMagCondition && (round.Condition <= 0 || round.Container is { Condition: <= 0 })) { return false; }
+                if (projectile is VirtualizedProjectile vp)
                 {
-                    if (slotItem.Condition <= 0 && checkMagCondition) { return null; }
-                    return slotItem.GetComponent<Projectile>();
+                    if (GetVirtualizedMagazine(vp) is not { LoadedCount: > 0 } magazine) { return false; }
+                    vp.EnsureProjectileData(magazine.TopIdentifier);
                 }
-                else if (slotItem?.ownInventory != null)
-                {
-                    foreach (var item in slotItem.ownInventory.GetAllItems(false))
-                    {
-                        if (item?.GetComponent<Projectile>() != null && item.Container != null)
-                        {
-                            projectileitem = item;
-                            break;
-                        }
-                    }
-                    if (projectileitem?.Container == null) { return null; }
-                    if (checkMagCondition && (projectileitem.Condition <= 0 || projectileitem.Container.Condition <= 0)) { return null; }
-                    return projectileitem.GetComponent<Projectile>();
-                }
+                return true;
             }
 
-            // Legacy
-
-            if (switchableProjectiles.Count != 0)
+            if (switchableSlots.Count == 0 && switchableProjectiles.Count > 0)
             {
-                Identifier targetTagOrID = switchableProjectiles[currentselected];
-                projectileitem = itemInv?.FindItem(i => (i.HasTag(targetTagOrID) || i.Prefab.Identifier == targetTagOrID) && i.GetComponent<Projectile>() != null, true);
-                if (projectileitem?.Container == null) { return null; }
-                if (checkMagCondition && (projectileitem.Condition <= 0 || projectileitem.Container.Condition <= 0)) { return null; }
-                return projectileitem.GetComponent<Projectile>();
+                Identifier id = switchableProjectiles[currentselected];
+                return inventory.FindItem(round => Usable(round) && (round.HasTag(id) ||
+                    round.Prefab.Identifier == id || GetVirtualizedMagazine(round.GetComponent<Projectile>())?.TopIdentifier == id),
+                    recursive: true)?.GetComponent<Projectile>();
             }
 
+            int slot = switchableSlots.Count == 0 ? 0 : switchableSlots[currentselected];
+            if (slot < 0 || slot >= inventory.Capacity) { return null; }
+            foreach (var source in inventory.GetItemsAt(slot))
+            {
+                if (Usable(source)) { return source.GetComponent<Projectile>(); }
+                if (source.OwnInventory?.FindItem(Usable, recursive: false) is { } round)
+                {
+                    return round.GetComponent<Projectile>();
+                }
+            }
             return null;
         }
+
+        protected static VirtualizedMagazine? GetVirtualizedMagazine(Projectile projectile) =>
+            (projectile as VirtualizedProjectile)?.Magazine;
 
         public bool ShouldBotShoot(float deltaTime, Character? character)
         {
@@ -365,7 +400,5 @@ namespace VCE_SRW
             }
             return false;
         }
-        partial void LaunchProjSpecific();
-
     }
 }

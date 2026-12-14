@@ -24,30 +24,41 @@ public sealed partial class AmmoLoader
         }
     }
 
-    public void RequestLoad(AmmoRun[] plan)
+    public void RequestLoad(AmmoRun[] plan) => RequestTemplate([], plan, [], false, false);
+
+    public void RequestTemplate(AmmoRun[] start, AmmoRun[] main, AmmoRun[] end, bool repeat, bool all)
     {
-        if (!IsSynchronized || Target == null || !AmmoPlan.IsValid(plan, AmmoPlan.MaxRounds)) { return; }
-        Send(Command.Load, plan);
+        if (!IsSynchronized || (!all && Target == null) || !AmmoPlan.ValidSections(start, main, end)) { return; }
+        Send(all ? Command.LoadAll : Command.Load, main, index: repeat ? 1 : 0, start: start, end: end);
     }
+
     public void RequestUnload() => Send(Command.Unload);
+
     public void RequestSelectSlot(int index)
     {
         if (TargetSlotCount <= 0) { return; }
-        // Apply straight away so the highlight follows the click; the server snapshot confirms it.
         targetSlot = Math.Clamp(index, 0, TargetSlotCount - 1);
+        message = "";
         uiDirty = true;
-        if (IsSynchronized) { Send(Command.SelectSlot, null, "", targetSlot); }
     }
+
+    private void ShowResult(RackResult result, bool stale)
+    {
+        message = stale ? L("stale").Value : result.Completed + result.Skipped == 0 ? L("nomagazine").Value :
+            $"{L("completed")} {result.Completed} · {result.Rounds} {L("rounds")} · {L("skipped")} {result.Skipped}" +
+            (result.Retained == 0 ? "" : $" · {L("retained")} {result.Retained}");
+        uiDirty = true;
+    }
+
     public void RequestWithdraw(string id)
     {
         if (IsSynchronized && IsProjectile(id)) { Send(Command.Withdraw, [new(id, 1)]); }
     }
 
-    public void RequestSavePreset(string name, AmmoRun[] start, AmmoRun[] main, AmmoRun[] end)
+    public void RequestSavePreset(string name, AmmoRun[] start, AmmoRun[] main, AmmoRun[] end, bool repeat = false)
     {
         if (!IsSynchronized) { return; }
-        var all = AmmoPlan.Compact([.. AmmoPlan.Expand(start), .. AmmoPlan.Expand(main), .. AmmoPlan.Expand(end)]);
-        if (AmmoPlan.IsValid(all, AmmoPlan.MaxRounds)) { Send(Command.SavePreset, main, name, 0, start, end); }
+        if (AmmoPlan.ValidSections(start, main, end)) { Send(Command.SavePreset, main, name, repeat ? 1 : 0, start, end); }
     }
     public void RequestDeletePreset(string name) => Send(Command.DeletePreset, null, name);
     public void RequestMovePreset(string name, int index) => Send(Command.MovePreset, null, name, index);
@@ -57,14 +68,15 @@ public sealed partial class AmmoLoader
     private void Send(Command command, AmmoRun[]? plan = null, string name = "", int index = 0,
         AmmoRun[]? start = null, AmmoRun[]? end = null)
     {
+        var request = new Request(command, revision, Target?.Item.ID ?? 0, plan ?? [], name, index, start, end);
         if (GameMain.Client != null)
         {
-            Item.CreateClientEvent(this, new Request(command, revision, Target?.Item.ID ?? 0, plan ?? [], name ?? "", index,
-                start, end));
+            Item.CreateClientEvent(this, request);
         }
-        else if (command == Command.Load) { TryLoad(plan ?? [], Target?.Item.ID ?? 0); }
-        else if (command == Command.Unload) { TryUnload(Target?.Item.ID ?? 0); }
-        else if (command == Command.SelectSlot) { TrySetTargetSlot(index); }
+        else if (command is Command.Load or Command.LoadAll or Command.Unload or Command.UnloadAll)
+        {
+            ShowResult(ApplyRackRequest(request), false);
+        }
         else if (command == Command.Withdraw && plan is { Length: 1 }) { TryWithdraw(plan[0].Id); }
         else { ApplyPresetCommand(command, plan ?? [], name, index, start, end); }
     }
@@ -72,31 +84,20 @@ public sealed partial class AmmoLoader
     public void ClientEventWrite(IWriteMessage msg, NetEntityEvent.IData extraData = null!)
     {
         var request = ExtractEventData<Request>(extraData);
-        msg.WriteByte((byte)request.Command);
-        msg.WriteUInt32(request.Revision);
-        msg.WriteUInt16(request.Target);
-        // Presets carry the MagazinePrefab sections; every other command only uses the middle one.
-        WriteRuns(msg, request.Start ?? []);
-        WriteRuns(msg, request.Plan);
-        WriteRuns(msg, request.End ?? []);
-        msg.WriteString(request.Name ?? "");
-        msg.WriteInt32(request.Index);
-
-        static void WriteRuns(IWriteMessage msg, AmmoRun[] runs)
-        {
-            msg.WriteByte((byte)Math.Min(runs.Length, AmmoPlan.MaxGroups));
-            foreach (var run in runs)
-            {
-                msg.WriteUInt32(ItemPrefab.FindByIdentifier(run.Id.ToIdentifier())?.UintIdentifier ?? 0);
-                msg.WriteUInt16((ushort)run.Count);
-            }
-        }
+        WriteRequest(msg, request);
     }
 
     public void ClientEventRead(IReadMessage msg, float sendingTime)
     {
         // Kind 1 is the arrangement (preset) list; it arrives only when presets change.
-        if (msg.ReadByte() == 1) { ReadPresetList(msg); return; }
+        byte kind = msg.ReadByte();
+        if (kind == 1) { ReadPresetList(msg); return; }
+        if (kind == 2)
+        {
+            ShowResult(new(msg.ReadInt32(), msg.ReadInt32(), msg.ReadInt32(), msg.ReadInt32()), msg.ReadBoolean());
+            return;
+        }
+        if (kind != 0) { return; }
         uint incomingRevision = msg.ReadUInt32();
         int index = msg.ReadInt32();
         int count = msg.ReadInt32();
@@ -129,7 +130,6 @@ public sealed partial class AmmoLoader
         supplyError = snapshot.SupplyError;
         Stock = restored;
         revision = snapshot.Revision;
-        targetSlot = snapshot.TargetSlot;
         hasSnapshot = true;
         uiDirty = true;
     }
@@ -140,7 +140,7 @@ public sealed partial class AmmoLoader
         msg.ReadUInt32();
         int count = msg.ReadUInt16();
         if (count > AmmoPlan.MaxGroups * 4) { return; }
-        var presets = new List<(string Name, AmmoRun[] Start, AmmoRun[] Main, AmmoRun[] End)>(count);
+        var presets = new List<(string Name, AmmoRun[] Start, AmmoRun[] Main, AmmoRun[] End, bool AutoRepeat)>(count);
         for (int i = 0; i < count; i++)
         {
             string name = msg.ReadString();
@@ -154,9 +154,9 @@ public sealed partial class AmmoLoader
             var start = ReadSection();
             var main = ReadSection();
             var end = ReadSection();
-            var all = AmmoPlan.Compact([.. AmmoPlan.Expand(start), .. AmmoPlan.Expand(main), .. AmmoPlan.Expand(end)]);
+            AmmoRun[] all = [.. start, .. main, .. end];
             if (name.Length is 0 or > MagazinePresetLibrary.MaxNameLength || !AmmoPlan.IsValid(all, AmmoPlan.MaxRounds)) { return; }
-            presets.Add((name, start, main, end));
+            presets.Add((name, start, main, end, msg.ReadBoolean()));
         }
         // The server owns the preset files, so its list replaces whatever this client had cached.
         MagazinePresetLibrary.ApplyRemote(presets);

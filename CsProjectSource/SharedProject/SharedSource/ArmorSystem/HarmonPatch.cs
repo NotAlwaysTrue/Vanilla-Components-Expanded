@@ -76,10 +76,9 @@ internal static class ArmorDamagePatch
                 continue;
             }
 
-            Item? plate = armorPrefab.PlateCarrier
-                ? armor.OwnInventory?.GetItemAt(
-                    armorPrefab.PlatePosition >= 0 ? armorPrefab.PlatePosition : platePosition)
-                : null;
+            int plateSlot = armorPrefab.PlatePosition >= 0 ? armorPrefab.PlatePosition : platePosition;
+            Item? plate = armorPrefab.PlateCarrier && armor.OwnInventory is { } slots &&
+                plateSlot >= 0 && plateSlot < slots.Capacity ? slots.GetItemAt(plateSlot) : null;
             ArmorPrefab? platePrefab = null;
             if (plate != null && ArmorPrefab.Prefabs.TryGet(plate.Prefab.Identifier, out var configuredPlate))
             {
@@ -124,7 +123,7 @@ internal static class ArmorDamagePatch
                 continue;
             }
 
-            float penLevel = remainingPen ?? (float)Math.Floor((penetration + (double)PenetrationEpsilon) * 10);
+            float penLevel = remainingPen ?? (float)Math.Floor(penetration * 10.0 + PenetrationEpsilon);
             if (armorPrefab.ClampPen || platePrefab?.ClampPen == true)
             {
                 penLevel = Math.Clamp(penLevel, 0f, 10f);

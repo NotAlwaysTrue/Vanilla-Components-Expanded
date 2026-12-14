@@ -32,7 +32,7 @@ namespace VCE_VirtualizedMagazine
             SpawnImmediately = element.GetAttributeBool("SpawnImmediately", true);
             RemoveAfterSpawn = element.GetAttributeBool("RemoveAfterSpawn", true);
 
-            IsActive = SpawnImmediately;
+            IsActive = SpawnImmediately && GameMain.NetworkMember is not { IsClient: true };
 
             MagazineData = new();
 
@@ -51,6 +51,7 @@ namespace VCE_VirtualizedMagazine
                         }
 
                         if (!(ItemPrefab.Prefabs.TryGet(magid, out var itemprefab)
+                            && itemprefab.ConfigElement.GetChildElement(nameof(VirtualizedMagazine)) != null
                             && MagazinePrefab.Prefabs.TryGet(magprefabid, out var magazineprefab)))
                         {
                             DebugConsole.AddWarning($"Warning: Invalid PrefabIdentifier for MagazineFactory {Item.Prefab.Identifier}");
@@ -71,57 +72,55 @@ namespace VCE_VirtualizedMagazine
 
         public override void Update(float deltaTime, Camera cam)
         {
-            base.Update(deltaTime, cam);
-            if (SpawnImmediately && !spawned)
-            {
-                Manufacture();
-            }
-            if (RemoveAfterSpawn && spawned)
-            {
-                Entity.Spawner?.AddItemToRemoveQueue(Item);
-            }
+            if (SpawnImmediately && !spawned) { Manufacture(); }
+            IsActive = !spawned && SpawnImmediately;
         }
 
-        public override bool Use(float deltaTime, Character character = null)
+        public override bool Use(float deltaTime, Character? character = null)
         {
-            if (RemoveAfterSpawn && spawned)
-            {
-                Entity.Spawner?.AddItemToRemoveQueue(Item);
-            }
-            return true;
+            if (spawned && RemoveAfterSpawn) { return false; }
+            Manufacture();
+            return spawned;
         }
 
         public void Manufacture()
         {
+            if (GameMain.NetworkMember is { IsClient: true } || (spawned && RemoveAfterSpawn) ||
+                MagazineData.Count == 0 || Item.Removed || Item.IsInRemoveQueue) { return; }
+            var spawner = Entity.Spawner;
+            if (spawner is not { Removed: false } && GameMain.NetworkMember != null) { return; }
+
             spawned = true;
-            foreach (var i in MagazineData)
+            foreach (var (itemPrefab, preset) in MagazineData)
             {
-                var itemprefab = i.Item1;
-                var magazineprefab = i.Item2;
-                if ((Entity.Spawner == null || Entity.Spawner.Removed) && GameMain.NetworkMember == null)
+                if (spawner is not { Removed: false })
                 {
-                    var spawnedItem = new Item(itemprefab, Vector2.Zero, null);
-                    LoadAmmoForItem(spawnedItem, magazineprefab);
-                    Item.ParentInventory?.TryPutItem(spawnedItem, null, spawnedItem.AllowedSlots, createNetworkEvent: false);
+                    var result = new Item(itemPrefab, Item.Position, Item.Submarine);
+                    LoadAmmoForItem(result, preset);
+                    Item.ParentInventory?.TryPutItem(result, null, result.AllowedSlots, createNetworkEvent: false);
+                }
+                else if (Item.ParentInventory is { } inventory)
+                {
+                    spawner.AddItemToSpawnQueue(itemPrefab, inventory, spawnIfInventoryFull: true,
+                        onSpawned: result => LoadAmmoForItem(result, preset));
                 }
                 else
                 {
-                    IsActive = true;
-                    Entity.Spawner?.AddItemToSpawnQueue(itemprefab,
-                                                        Item.ParentInventory,
-                                                        spawnIfInventoryFull: true,
-                                                        onSpawned: (i) =>
-                                                        {
-                                                            LoadAmmoForItem(i, magazineprefab);
-                                                        });
+                    spawner.AddItemToSpawnQueue(itemPrefab, Item.WorldPosition,
+                        onSpawned: result => LoadAmmoForItem(result, preset));
                 }
             }
+            if (!RemoveAfterSpawn) { return; }
+            if (spawner is { Removed: false }) { spawner.AddItemToRemoveQueue(Item); }
+            else { Item.Remove(); }
         }
 
         private static void LoadAmmoForItem(Item item, MagazinePrefab prefab)
         {
-            var vm = item.GetComponent<VirtualizedMagazine>();
-            vm.LoadedAmmoIdentifiersArray = prefab.CreateAmmoArray(vm.MaxSize);
+            if (item.GetComponent<VirtualizedMagazine>() is { } vm)
+            {
+                vm.LoadedAmmoIdentifiersArray = prefab.CreateAmmoArray(vm.MaxSize);
+            }
         }
     }
 }

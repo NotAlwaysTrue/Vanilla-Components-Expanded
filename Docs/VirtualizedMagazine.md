@@ -28,7 +28,7 @@ It collapses "which rounds are in this magazine" from a pile of physical rounds 
 
 - **Capacity**: `MaxSize => (int)Item.MaxCondition`. The item's `health` / `maxcondition` must be greater than 0,
   otherwise nothing can be loaded.
-- **Compatibility**: the ammo identifier must resolve to an `ItemPrefab`, and `AllowedAmmoTags` must be empty or that
+- **Compatibility**: the ammo identifier must resolve to an `ItemPrefab` with a `<Projectile>` element, and `AllowedAmmoTags` must be empty or that
   prefab must carry at least one of the tags.
 
 ## Runtime API
@@ -36,7 +36,7 @@ It collapses "which rounds are in this magazine" from a pile of physical rounds 
 | Member | Type | Description |
 | --- | --- | --- |
 | `LoadedAmmoIdentifiers` | `Stack<Identifier>` | **Top of stack = next round** (`Use` does `TryPop`, `TopIdentifier` does `Peek`) |
-| `LoadedAmmoIdentifiersArray` | `Identifier[]` | Save view, bottom-to-top; assignment goes through `LoadAmmoArray` |
+| `LoadedAmmoIdentifiersArray` | `Identifier[]` | Save view, bottom-to-top; assignment replaces the entire stack |
 | `LoadedCount` / `MaxSize` | int | Loaded rounds / capacity |
 | `RoundsVersion` | uint | Incremented whenever the round list may have changed; used for cheap change detection |
 | `TopIdentifier` | `Identifier` | Top round (the one about to fire) |
@@ -63,12 +63,25 @@ example the sub-editor drag check) read `Prefab.Tags` - both sides must have the
 
 ## Combining and stacking
 
-- `Combine` takes over only when "the other magazine is not empty, this one is not full, and the other one also has this
-  component"; it moves the other magazine's rounds into this one (rounds that do not fit are returned to the other in
-  their original order), syncs both `Condition` values, and returns `true` to mean "handled - do not put both items in
-  one slot".
+- Dragging a compatible magazine or `VirtualizedAmmoStorage` package onto a magazine starts a timed transfer.
+  `Combine` returns true when the drag is handled. The server or single-player game commits the first round after
+  one complete interval. Compatible rounds move bottom-first, preserving the order of any remaining rounds.
+- At the start of a transfer, VCE reads the operator's Weapons skill. The interval in simulation seconds is
+  `baseSeconds / (1 + skill / 100)`. Manual transfers use a base of 1 second and the portable loader uses 0.5.
+  A missing operator or a negative skill uses level 0. Bonuses above 100 still apply.
+- Moving either item to a different inventory or changing a magazine's contents externally cancels the remaining
+  work. Repeated requests for the same pair do not restart the timer. Saving records only completed rounds.
+  The stationary `AmmoLoader` still applies a whole request immediately.
+
+| Weapons skill | Manual seconds per round | Portable seconds per round |
+| --- | --- | --- |
+| 0 | 1.000 | 0.500 |
+| 50 | 0.667 | 0.333 |
+| 100 | 0.500 | 0.250 |
+| 150 | 0.400 | 0.200 |
+
 - Vanilla `ItemSlot.CanBePut` refuses same-slot stacking when Condition differs;
-  `Harmony/VirtualizedMagazineStackPatch.cs` forces `ignoreCondition = true` for pairs of the same
+  `VirtualizedMagazineStackPatch` in `Harmony/HarmonyPatch.cs` forces `ignoreCondition = true` for pairs of the same
   VirtualizedMagazine prefab, so magazines with different round counts can share a slot (each remains a separate
   magazine inside that slot).
 - Never put `canBeCombined="true"` on the `<Holdable>` of a prefab that has this component: vanilla would merge
@@ -108,7 +121,7 @@ example the sub-editor drag check) read `Prefab.Tags` - both sides must have the
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `SpawnImmediately` | bool | `true` | Manufacture as soon as the item spawns |
+| `SpawnImmediately` | bool | `true` | Manufacture on the first update. Set to false to manufacture on use |
 | `RemoveAfterSpawn` | bool | `true` | Remove the factory after manufacturing |
 | `<MagazineData MagazineID="" MagazinePrefabID="" Amount="1"/>` | subelement | - | Spawns `Amount` copies of `MagazineID` loaded from `MagazinePrefabID` |
 
@@ -116,10 +129,11 @@ example the sub-editor drag check) read `Prefab.Tags` - both sides must have the
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `DefaultLoadAmount` | int | `1` | Rounds pushed from the ammo package per use (property `PushAmount`) |
+| `DefaultLoadAmount` | int | `1` | Maximum rounds per timed operation (property `PushAmount`) |
 
 Requires own container `slot 0` to be an ammo package with `<VirtualizedAmmoStorage>` and `slot 1` to be the magazine;
-the package's `Condition` is reduced by the number of rounds actually loaded.
+the package's `Condition` decreases only as each interval completes. Changing either slot, moving the device to a
+different inventory or breaking it stops the operation. The public `LoadStatic` method uses the same timer at level 0.
 
 ### `<VirtualizedAmmoStorage>`
 

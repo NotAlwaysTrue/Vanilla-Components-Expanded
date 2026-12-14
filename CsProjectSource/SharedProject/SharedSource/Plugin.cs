@@ -5,7 +5,7 @@ using Barotrauma.Plugins;
 using System.Runtime.CompilerServices;
 using VCE_APS;
 using VCE_ArmorSystem;
-using VCE_FCS;
+using VCE_VoidShield;
 using VCE_SRW;
 using VCE_Airburst;
 using VCE_NightVision;
@@ -42,7 +42,7 @@ public partial class VCEPlugin : IBarotraumaPlugin
         typeof(SwitchableRangedWeapon), typeof(BackpackFedWeapon), typeof(TrajectoryCalculator),
         typeof(VirtualizedMagazine), typeof(VirtualizedMagazineFactory), typeof(VirtualizedMagazineLoader), typeof(VirtualizedProjectile), typeof(VirtualizedAmmoStorage),
         typeof(AirburstProjectile), typeof(NightVision),
-        typeof(ActiveProtectionSystem), typeof(AmmoLoader)
+        typeof(ActiveProtectionSystem), typeof(AmmoLoader), typeof(VoidShield)
     };
 
     public void Init()
@@ -73,13 +73,16 @@ public partial class VCEPlugin : IBarotraumaPlugin
     {
         DisposePatchHooks();
         MagazinePresetLibrary.Dispose();
-        MagazinePrefabFile.Dispose();
+        ProjectileShootDispatcher.Dispose();
+        ActiveProtectionSystem.ClearTrackedFlights();
+        ElementHelper.ClearCache();
     }
 
     public void OnContentLoaded()
     {
         // Prefab tags must exist before any item instance is created: the sub-editor drag pre-check
         // (Inventory.CanBePutInSlot(ItemPrefab)) only reads Prefab.Tags.
+        ElementHelper.ClearCache();
         VirtualizedTags.ApplyPrefabTags();
         // Presets live in the save folder; read them once here, never from the UI.
         MagazinePresetLibrary.Load();

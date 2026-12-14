@@ -18,7 +18,7 @@ signatures from the old workbook are not carried over.
 | [AirburstProjectile.md](AirburstProjectile.md) | Airburst ammunition | `AirburstProjectile` | Programs a physical round's fuse from the cursor distance at launch |
 | [GuidedProjectile.md](GuidedProjectile.md) | Guided ammunition (WIP) | `GuidedProjectile`, `GuidanceDataLink`, `CentralFireControl`, `GuidanceThruster` | Development reference. The subsystem is disabled in 2.1.0 |
 | [NightVision.md](NightVision.md) | Night vision | `NightVision` | Wearable world filter with adjustable ambient light and thermal outlines |
-| [VoidShield.md](VoidShield.md) | Void shield | `VoidShield` | Toggleable physics collider that intercepts non-hitscan projectiles |
+| [VoidShield.md](VoidShield.md) | Void shield | `VoidShield` | Toggleable physics collider that intercepts hitscan projectiles |
 | [ActiveProtectionSystem.md](ActiveProtectionSystem.md) | Active protection system | `ActiveProtectionSystem` | Scans nearby flying objects and intercepts/detonates them with a chance |
 | [ArmorSystem.md](ArmorSystem.md) | Armor system | `ArmorPrefab` / `ArmorPrefabFile` | Data-driven armor damage reduction, ricochet and durability |
 | [VirtualizedMagazine.md](VirtualizedMagazine.md) | Virtualized magazine | `VirtualizedMagazine` and companions | A magazine whose whole round stack is one `Condition` value |
@@ -29,7 +29,7 @@ signatures from the old workbook are not carried over.
 - **XML element name = component class name.** All item components are registered in the `ictypes` array in
   `SharedProject/SharedSource/Plugin.cs`: `SwitchableRangedWeapon`, `BackpackFedWeapon`, `TrajectoryCalculator`,
   `VirtualizedMagazine`, `VirtualizedMagazineFactory`, `VirtualizedMagazineLoader`, `VirtualizedProjectile`,
-  `VirtualizedAmmoStorage`, `ActiveProtectionSystem`, `AmmoLoader`, `AirburstProjectile`, `NightVision`.
+  `VirtualizedAmmoStorage`, `VoidShield`, `ActiveProtectionSystem`, `AmmoLoader`, `AirburstProjectile`, `NightVision`.
 - **Attribute names are case-insensitive** (`ContentXElement.GetAttribute*` matching rules); the tables keep the
   spelling used in the source.
 - **Defaults come from two places**: the value on `[Serialize(...)]` and the default passed to `GetAttribute*` in the

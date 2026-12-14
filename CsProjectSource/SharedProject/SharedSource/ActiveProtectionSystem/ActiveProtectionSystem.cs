@@ -82,6 +82,7 @@ namespace VCE_APS
         public ActiveProtectionSystem(Item item, ContentXElement element)
             : base(item, element)
         {
+            IsOn = element.GetAttributeBool("ison", false);
             MaxSpeed = element.GetAttributeFloat("maxspeed", DefaultMaxSpeed);
             MinSpeed = element.GetAttributeFloat("minspeed", DefaultMinSpeed);
             MinSize = element.GetAttributeVector2("minsize", new Vector2(0, 0));
@@ -90,7 +91,7 @@ namespace VCE_APS
             MaxMass = element.GetAttributeFloat("maxmass", 100);
             Range = element.GetAttributeFloat("range", 100);
             ReduceConditionOnIntercept = element.GetAttributeFloat("reducedcondition", 0);
-            Probility = element.GetAttributeFloat("probility", 1);
+            Probility = Math.Clamp(element.GetAttributeFloat("probility", 1), 0f, 1f);
             UseOnIntercept = element.GetAttributeBool("useonintercept", false);
             RemoveOnIntercept = element.GetAttributeBool("removeonintercept", false);
             FunctionInInventory = element.GetAttributeBool("functionininventory", false);
@@ -123,7 +124,7 @@ namespace VCE_APS
         public override void Update(float deltaTime, Camera cam)
         {
             base.Update(deltaTime, cam);
-            if (Item.Condition <= 0 || !IsOn || TrackedFlights.Count == 0) { return; }
+            if (Item.Condition <= 0 || !IsOn || !HasPower || TrackedFlights.Count == 0) { return; }
             if (!FunctionInInventory && Item.IsContained) { return; }
 
             Entity origin = Item.GetRootInventoryOwner();
@@ -165,7 +166,7 @@ namespace VCE_APS
                     explosion?.Explode(targetPosition, Item);
                 }
 
-                if (Rand.GetRNG(Rand.RandSync.ServerAndClient).NextSingle() > Probility) { continue; }
+                if (Rand.GetRNG(Rand.RandSync.ServerAndClient).NextSingle() >= Probility) { continue; }
 
                 if (UseOnIntercept)
                 {
@@ -174,7 +175,7 @@ namespace VCE_APS
 
                 if (RemoveOnIntercept)
                 {
-                    EntitySpawner.Spawner.AddItemToRemoveQueue(target);
+                    EntitySpawner.Spawner?.AddItemToRemoveQueue(target);
                 }
 
                 target.Condition -= ReduceConditionOnIntercept;

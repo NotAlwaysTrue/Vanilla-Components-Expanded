@@ -31,7 +31,7 @@ public sealed partial class AmmoLoader
         bool failed = false;
         try
         {
-            if (SupplyResolver != null && inputContainer?.Inventory != null)
+            if (UseSupplyStorage && SupplyResolver != null && inputContainer?.Inventory != null)
             {
                 foreach (var source in inputContainer.Inventory.AllItems.OrderBy(i => i.ID))
                 {

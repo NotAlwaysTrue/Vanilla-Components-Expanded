@@ -6,11 +6,12 @@ namespace VCE_VoidShield
     [HarmonyPatch(typeof(Item), nameof(Item.DrawDecorativeSprites))]
     internal static class Item_DrawDecorativeSprites_Patch
     {
-        private static void Postfix(Item __instance, SpriteBatch spriteBatch, Vector2 drawPos, float rotation, float depth, Color? overrideColor)
+        private static void Postfix(Item __instance, SpriteBatch spriteBatch, Color? overrideColor)
         {
             if (__instance.Container == null || Screen.Selected is SubEditorScreen) { return; }
-            if (__instance.GetComponent<VoidShield>() is not VoidShield shield) { return; }
-            shield.DrawSprite(spriteBatch, drawPos, -rotation, overrideColor);
+            if (__instance.GetComponent<VoidShield>() is not { AlwaysDraw: true, ShieldActive: true } shield) { return; }
+            if (!VoidShield.ContainerDrawsItsContents(__instance)) { return; }
+            shield.DrawSprite(spriteBatch, overrideColor);
             if (GameMain.DebugDraw)
             {
                 shield.DebugDrawCollider(spriteBatch);
@@ -26,25 +27,9 @@ namespace VCE_VoidShield
             if (__result) { return; }
             if (__instance.GetComponent<VoidShield>() is not { AlwaysDraw: true, ShieldActive: true }) { return; }
 
-            Item? root = __instance.RootContainer;
-            if (root == null || VoidShield.ContainerDrawsItsContents(root)) { return; }
+            if (__instance.Container == null || VoidShield.ContainerDrawsItsContents(__instance)) { return; }
 
             __result = true;
-        }
-    }
-
-    [HarmonyPatch(typeof(ItemContainer), nameof(ItemContainer.SetContainedItemPositions))]
-    internal static class ItemContainer_SetContainedItemPositions_Patch
-    {
-        private static void Postfix(ItemContainer __instance)
-        {
-            foreach (Item contained in __instance.Inventory.AllItems)
-            {
-                if (contained.GetComponent<VoidShield>() is VoidShield shield)
-                {
-                    shield.CaptureContainerOffset(__instance.Item);
-                }
-            }
         }
     }
 }

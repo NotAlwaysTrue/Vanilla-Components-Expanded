@@ -68,18 +68,17 @@ public static class MagazinePresetLibrary
     /// <summary>Adds one round to the preset's main section, keeping its start/end sections intact.</summary>
     public static MagazinePrefab? AppendToMain(MagazinePrefab prefab, string id) =>
         Create(GetName(prefab), Runs(prefab.StartSection),
-            AmmoPlan.Compact([.. prefab.MainSection.Select(i => i.Value), id]), Runs(prefab.EndSection));
+            AmmoPlan.Compact([.. prefab.MainSection.Select(i => i.Value), id]), Runs(prefab.EndSection), prefab.AutoRepeat);
 
     private static AmmoRun[] Runs(IEnumerable<Identifier> ids) =>
         AmmoPlan.Compact(ids.Select(id => id.Value)).ToArray();
 
     /// <summary>
-    /// The presets this machine owns: only the ones built here (save folder / network), never the prefabs that other
-    /// content files register in <see cref="MagazinePrefab.Prefabs" />. Rounds are in firing order.
+    /// Show read-only content presets alongside the editable save-folder or server presets.
     /// </summary>
     public static IEnumerable<MagazinePrefab> All(VirtualizedMagazine? target)
     {
-        foreach (var prefab in custom.ToArray())
+        foreach (var prefab in MagazinePrefab.Prefabs.Concat(custom))
         {
             if (target != null && prefab.StartSection.Concat(prefab.MainSection).Concat(prefab.EndSection)
                 .Any(id => !AmmoLoader.IsCompatible(target, id.Value))) { continue; }
@@ -116,13 +115,13 @@ public static class MagazinePresetLibrary
 
     /// <summary>Creates or replaces a preset with explicit start/main/end sections (MagazinePrefab order).</summary>
     public static MagazinePrefab? Create(string name, IReadOnlyList<AmmoRun> start, IReadOnlyList<AmmoRun> main,
-        IReadOnlyList<AmmoRun> end)
+        IReadOnlyList<AmmoRun> end, bool autoRepeat = false)
     {
         name = (name ?? "").Trim();
-        var all = AmmoPlan.Compact([.. AmmoPlan.Expand(start), .. AmmoPlan.Expand(main), .. AmmoPlan.Expand(end)]);
+        AmmoRun[] all = [.. start, .. main, .. end];
         if (name.Length is 0 or > MaxNameLength || !AmmoPlan.IsValid(all, AmmoPlan.MaxRounds)) { return null; }
 
-        var prefab = Build(name, start, main, end);
+        var prefab = Build(name, start, main, end, autoRepeat);
         var existing = Find(name);
         if (existing == null) { custom.Add(prefab); }
         else { custom[custom.IndexOf(existing)] = prefab; }
@@ -151,19 +150,19 @@ public static class MagazinePresetLibrary
     }
 
     /// <summary>Sections of every custom preset, for the authority to publish to clients.</summary>
-    public static IReadOnlyList<(string Name, AmmoRun[] Start, AmmoRun[] Main, AmmoRun[] End)> Snapshot()
+    public static IReadOnlyList<(string Name, AmmoRun[] Start, AmmoRun[] Main, AmmoRun[] End, bool AutoRepeat)> Snapshot()
     {
-        var result = new List<(string Name, AmmoRun[] Start, AmmoRun[] Main, AmmoRun[] End)>(custom.Count);
+        var result = new List<(string Name, AmmoRun[] Start, AmmoRun[] Main, AmmoRun[] End, bool AutoRepeat)>(custom.Count);
         foreach (var prefab in custom)
         {
             var (start, main, end) = GetSections(prefab);
-            result.Add((GetName(prefab), start, main, end));
+            result.Add((GetName(prefab), start, main, end, prefab.AutoRepeat));
         }
         return result;
     }
 
     /// <summary>Replaces the custom list with the server's presets. Clients never read the save folder.</summary>
-    public static void ApplyRemote(IEnumerable<(string Name, AmmoRun[] Start, AmmoRun[] Main, AmmoRun[] End)> presets)
+    public static void ApplyRemote(IEnumerable<(string Name, AmmoRun[] Start, AmmoRun[] Main, AmmoRun[] End, bool AutoRepeat)> presets)
     {
         var incoming = presets.ToArray();
         // Snapshots arrive on every state change, so skip the rebuild when nothing moved.
@@ -174,17 +173,17 @@ public static class MagazinePresetLibrary
         custom.Clear();
         known.Clear();
         loadError = null;
-        foreach (var (name, start, main, end) in incoming)
+        foreach (var (name, start, main, end, repeat) in incoming)
         {
-            if (Create(name, start, main, end) == null) { loadError = "The server sent an invalid preset."; }
+            if (Create(name, start, main, end, repeat) == null) { loadError = "The server sent an invalid preset."; }
         }
     }
 
     private static bool SameSections(MagazinePrefab prefab,
-        (string Name, AmmoRun[] Start, AmmoRun[] Main, AmmoRun[] End) other)
+        (string Name, AmmoRun[] Start, AmmoRun[] Main, AmmoRun[] End, bool AutoRepeat) other)
     {
         var (start, main, end) = GetSections(prefab);
-        return start.SequenceEqual(other.Start) && main.SequenceEqual(other.Main) && end.SequenceEqual(other.End);
+        return prefab.AutoRepeat == other.AutoRepeat && start.SequenceEqual(other.Start) && main.SequenceEqual(other.Main) && end.SequenceEqual(other.End);
     }
 
     /// <summary>Reads every preset file. Called when the game loads.</summary>
@@ -239,12 +238,16 @@ public static class MagazinePresetLibrary
         try
         {
             Directory.CreateDirectory(folder);
-            var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // Reserve unrecognised names so a new preset cannot overwrite a corrupt or unrelated file.
+            var written = Directory.GetFiles(folder, "*" + FileSuffix)
+                .Select(path => Path.GetFileName(path)).Where(file => !known.Contains(file))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var saved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var prefab in custom)
             {
                 string path = Path.Combine(folder, FileName(GetName(prefab), written));
-                written.Add(Path.GetFileName(path));
                 Write(prefab, path);
+                saved.Add(Path.GetFileName(path));
             }
             foreach (string path in Directory.GetFiles(folder, "*" + FileSuffix))
             {
@@ -252,6 +255,8 @@ public static class MagazinePresetLibrary
                 if (written.Contains(fileName) || !known.Contains(fileName)) { continue; }
                 try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             }
+            known.Clear();
+            known.UnionWith(saved);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -261,12 +266,12 @@ public static class MagazinePresetLibrary
 
     /// <summary>Builds the preset element in the MagazinePrefab format: one group per section.</summary>
     private static MagazinePrefab Build(string name, IReadOnlyList<AmmoRun> start, IReadOnlyList<AmmoRun> main,
-        IReadOnlyList<AmmoRun> end)
+        IReadOnlyList<AmmoRun> end, bool autoRepeat)
     {
         var root = new XElement("MagazinePrefab",
             new XAttribute("identifier", MakeIdentifier(name)),
             new XAttribute("name", name),
-            new XAttribute("AutoRepeat", false));
+            new XAttribute("AutoRepeat", autoRepeat));
         void AddGroup(string element, IReadOnlyList<AmmoRun> runs)
         {
             var group = new XElement(element);
@@ -315,7 +320,7 @@ public static class MagazinePresetLibrary
             : new XElement(prefab.Element);
         root.SetAttributeValue("identifier", prefab.Identifier.Value);
         root.SetAttributeValue("name", GetName(prefab));
-        root.SetAttributeValue("AutoRepeat", false);
+        root.SetAttributeValue("AutoRepeat", prefab.AutoRepeat);
         return root;
     }
 
