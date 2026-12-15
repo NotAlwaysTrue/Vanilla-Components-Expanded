@@ -94,18 +94,8 @@ namespace VCE_VirtualizedMagazine
             }
         }
 
-        private static void FinishShot(Item weapon, Item round)
-        {
-            if (round.GetComponent<VirtualizedProjectile>()?.Magazine is { } magazine)
-            {
-                magazine.Use(1f);
-                return;
-            }
-            weapon.RemoveContained(round);
-        }
-
         [HarmonyTranspiler]
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var matcher = new CodeMatcher(instructions);
             var shootMethod = AccessTools.Method(typeof(Projectile), nameof(Projectile.Shoot));
@@ -123,16 +113,6 @@ namespace VCE_VirtualizedMagazine
             if (!matcher.IsValid) { return instructions; }
 
             matcher.Set(OpCodes.Call, DispatchMethod);
-
-            // Vanilla removes the projectile after Shoot. Keep the reusable item in its
-            // magazine and debit one round instead. VCE weapons handle this explicitly.
-            if (__originalMethod.DeclaringType == typeof(RangedWeapon))
-            {
-                var remove = AccessTools.Method(typeof(Item), nameof(Item.RemoveContained));
-                matcher.MatchStartForward(new CodeMatch(op => op.Calls(remove)))
-                    .ThrowIfInvalid("Could not locate the RangedWeapon.Use projectile removal.")
-                    .Set(OpCodes.Call, AccessTools.Method(typeof(RangedWeaponPatch), nameof(FinishShot)));
-            }
 
             return matcher.InstructionEnumeration();
         }

@@ -307,7 +307,7 @@ namespace VCE_SRW
                 if (magazine != null)
                 {
                     if (i == 0) { ApplyRecoil(rotation + spread); }
-                    magazine.Use(deltaTime, character);
+                    if (this is BackpackFedWeapon) { magazine.Use(deltaTime, character); }
                 }
                 else
                 {
