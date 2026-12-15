@@ -4,7 +4,7 @@
   <entitydescription.vceluacomponent>使用 Lua 脚本进行嵌入式编程</entitydescription.vceluacomponent>
   <entityname.vceammoloader>通用装弹机</entityname.vceammoloader>
   <entitydescription.vceammoloader>投入弹药包储存弹药，按编排装填入弹匣。</entitydescription.vceammoloader>
-  <entitydescription.wip_vceammoloader>投入弹药包储存弹药，按编排装填入弹匣。</entitydescription.wip_vceammoloader>
+  <entitydescription.wip_vceammoloader>双手搬运，安装在地板上，可用扳手拆卸。投入弹药包储存弹药，按编排装填虚拟弹匣。</entitydescription.wip_vceammoloader>
   <entityname.wip_vceammoloader>通用装弹机</entityname.wip_vceammoloader>
   <entityname.wip_vceportableammoloader>便携装弹器</entityname.wip_vceportableammoloader>
   <entitydescription.wip_vceportableammoloader>将弹药包中的弹药装入虚拟弹匣。</entitydescription.wip_vceportableammoloader>

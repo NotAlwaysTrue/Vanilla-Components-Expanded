@@ -4,7 +4,7 @@
   <entitydescription.vceluacomponent>Using Lua script for embedded programming.</entitydescription.vceluacomponent>
   <entityname.vceammoloader>Universal Ammo Loader</entityname.vceammoloader>
   <entitydescription.vceammoloader>Stores ammunition packages and loads magazines in the selected firing order.</entitydescription.vceammoloader>
-  <entitydescription.wip_vceammoloader>Stores ammunition packages and loads magazines in the selected firing order.</entitydescription.wip_vceammoloader>
+  <entitydescription.wip_vceammoloader>Carry with both hands, mount on the floor and detach with a wrench. Stores ammo from packages and loads virtual magazines in the selected firing order.</entitydescription.wip_vceammoloader>
   <entityname.wip_vceammoloader>Universal Ammo Loader</entityname.wip_vceammoloader>
   <entityname.wip_vceportableammoloader>Portable Magazine Loader</entityname.wip_vceportableammoloader>
   <entitydescription.wip_vceportableammoloader>Load rounds from an ammo package into a virtualized magazine.</entitydescription.wip_vceportableammoloader>
