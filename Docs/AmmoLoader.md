@@ -42,8 +42,8 @@ send requests and display snapshots.
 
 | Window | Contents |
 | --- | --- |
-| Main window | Left: order editor (Start / Main / End sections, drag to sort, edit per-group counts, AutoRepeat checkbox); middle: current magazine contents (summarized per ammo type as `xN`); bottom: machine stock list and load check; top right: Load / Unload |
-| Item I/O window | Input slot, target magazine slots (arrows on the right select the active rack slot), output slot; draggable title bar |
+| Main window | Left: order editor (Start / Main / End sections, drag to sort, edit per-group counts, AutoRepeat checkbox); middle: current magazine contents (summarized per ammo type as `xN`); bottom: machine stock list and load check; top right: Load / Unload and Load all / Unload all |
+| Item I/O window | Input slot, target slots (click a slot or use the arrows), output slot; draggable title bar |
 | Preset window | Compatible preset list, save/delete, drag to reorder; presets that exist only on this machine are greyed out with an "Upload" button |
 
 Interaction:
@@ -51,8 +51,24 @@ Interaction:
 - **Click** an ammo tile in the stock -> withdraw one ammo package to the output slot;
 - **Drag** an ammo tile -> insert at the pointer position in the order list, or append to a preset;
 - **Drag** a preset name -> reorder presets;
-- The **up/down arrows** next to the target slots switch rack slots (hidden with fewer than 3 slots); the active slot is
-  outlined in green.
+- Click a target slot or use the arrows on a rack with two or more slots. Each player has a separate selection,
+  highlighted in green. Selecting a slot does not change shared inventory or invalidate another player's request.
+- Search stock by display name or identifier. The filter affects only the stock list. Clearing it restores the list.
+- The checks panel displays deficits next to the required and available amounts. Hover **Load all** for the
+  eligible magazine count, total demand and any shortages across the rack. Shared supplies are priced collectively.
+
+## Batch operation
+
+**Load all** processes the current target rack in slot order, including stacked magazines. It fits the same authored
+template to each target independently. Full or incompatible targets are skipped. If the remaining resources cannot
+cover one magazine's fitted plan, that magazine is skipped and processing continues. Successful targets are offered
+to the output container. Those without output space stay loaded in the rack.
+
+**Unload all** returns the contents of each nonempty magazine still in the target rack. It leaves the magazines
+in place. Neither action processes items already in the output container.
+
+Operations are immediate. Each magazine commits independently, and the machine publishes one stock revision per
+successful batch. The operator sees the number completed, skipped, transferred and retained in the rack.
 
 ## Order (plan) semantics
 
@@ -63,8 +79,11 @@ Interaction:
   - when the plan is longer than the free space, only the tail of the plan is loaded (`TakeLast`), the head stays in
     stock;
   - when the plan is shorter than the free space and AutoRepeat is on, the main section fills the rest.
-- After a successful load the loaded magazine is moved to the output container; if the output does not accept it, the
-  move silently fails (the magazine stays in place).
+- Both loading and unloading take effect immediately, regardless of the operator's Weapons skill.
+  If only part of the plan fits, the plan label shows the requested count followed by the amount that fits.
+- A template can be edited and saved even with no free space. The limit of 96 groups and 4096 rounds applies
+  to the three authored sections together. Automatic repetition may produce more than 96 groups, up to 4096
+  rounds per target per operation. The server repeats the compact template when applying it.
 
 ## Stock and ammo packages
 
@@ -96,9 +115,12 @@ Interaction:
 
 - Stock snapshot: JSON, split into 128-character pages; when larger than one page it is Brotli(quality 1) + Base64 with
   a `~` prefix; each machine caches pages per `(revision, Stock.Version)`.
-- The preset list uses its own message kind (0 = state page, 1 = preset list) instead of sharing the periodic state.
+- The preset list includes each preset’s AutoRepeat setting. The list uses its own message kind (0 = state page, 1 = preset list) instead of sharing the periodic state.
 - Client commands (`Command` enum): `Refresh`, `Load`, `Unload`, `Withdraw`, `SavePreset`, `DeletePreset`, `MovePreset`,
-  `SelectSlot`.
+  `LoadAll`, `UnloadAll`. Single-target operations identify the magazine by ID and the server verifies rack membership.
+- Clients and server should run the same VCE build. Load requests send the three compact sections and a repeat
+  flag. An outdated stock revision prevents execution. The requester receives a result (kind 2), other clients
+  receive an empty marker (kind 3). Stock snapshots never override the local slot selection.
 - The component must accept every event type it ever emits (`ValidateEventData`); otherwise `CreateServerEvent` /
   `CreateClientEvent` throw immediately (magazine pages and the preset list are separate event kinds).
 
@@ -135,11 +157,11 @@ loader.SupplyResolver = item => new AmmoSupplyDefinition(
 - The **order of appearance** of the three `<ItemContainer>` elements defines the indices; reordering them in XML
   changes the default mapping.
 - Items in the target container must be `<VirtualizedMagazine>`, otherwise the UI shows "insert a magazine".
-- The output container's `<Containable>` must include `vceammopackage` (withdrawing) and `vcevirtualmagazine` (moving a
-  loaded magazine out), otherwise the corresponding action silently fails.
+- The output container's `<Containable>` can use `VCE_VirtualizedAmmoStorage` (withdrawing) and `VCE_VirtualizedMagazine` (moving a
+  loaded magazine out). Check its filters if loaded magazines stay in the rack.
 - Machine stock **is saved with the item**: `Save()` writes `<Stock><Ammo id="..." count="..." /></Stock>` and `Load()`
   reads it back. If the saved stock is invalid (duplicate/negative/overflow) the element is preserved verbatim and a
   console warning "stock preserved but disabled" is logged; only then must the stock be rebuilt from the input container.
 - A load succeeds only when the target magazine is not full, the plan is valid, stock/supply is sufficient, and the ammo
-  is compatible with the magazine's `AllowedAmmoTags`; any failure rolls back and only shows a status text - no partial
-  load is left behind (`TryLoad` restores the original round stack on failure).
+  is compatible with the magazine's `AllowedAmmoTags`. If the debit fails, `CommitLoad` restores the original stack
+  for that target. Other completed transfers stay committed.

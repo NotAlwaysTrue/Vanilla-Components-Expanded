@@ -7,7 +7,7 @@
     <Sprite texture="Content/Items/JobGear/TalentGear.png" sourcerect="476,3,36,48" depth="0.55" origin="0.5,0.5" />
     <Body width="28" height="40" density="25" />
     <VirtualizedMagazine AllowedAmmoTags="smallitem" />
-    <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect" />
+    <Holdable canBeCombined="false" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect" />
   </Item>
   <Item name="" identifier="T_assaultriflemagazineFactory" maxstacksize="8" maxstacksizecharacterinventory="2" scale="0.5" category="Weapon" allowasextracargo="true" cargocontaineridentifier="metalcrate" linkable="true" tags="smallitem,assaultrifleammo,handheldammo" impactsoundtag="impact_metal_light" health="4">
     <PreferredContainer primary="assaultrifle" minamount="1" maxamount="1" spawnprobability="1" />
@@ -110,6 +110,16 @@
       </StatusEffect>
     </AirburstProjectile>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
+  </Item>
+  <Item identifier="vcenightvisionhelmet" name="VCE Night Vision Test Helmet" category="Equipment" tags="smallitem,helmet" scale="0.325">
+    <Sprite texture="Content/Items/Jobgear/headgears.png" sourcerect="7,215,85,68" depth="0.6" />
+    <Body radius="30" density="25" />
+    <Wearable slots="Any,Head" msg="ItemMsgPickUpSelect">
+      <sprite texture="Content/Items/Jobgear/headgears.png" limb="Head" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.65" sourcerect="7,215,85,68" origin="0.5,0.7" />
+    </Wearable>
+    <ItemContainer capacity="1" maxstacksize="1" hideitems="true">
+      <Containable items="vcenightvisiontest,vcenightvisionedge" />
+    </ItemContainer>
   </Item>
   <Item identifier="vcenightvisiontest" name="" category="Equipment" tags="smallitem" scale="0.5">
     <InventoryIcon texture="Content/Items/JobGear/TalentGear.png" sourcerect="0,224,63,31" />

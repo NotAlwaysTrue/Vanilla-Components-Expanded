@@ -11,7 +11,7 @@ Creates a dedicated Farseer physics body as a shield on the item; **hitscan proj
 as intercepted. The shield can be toggled at any time: when off the collider is disabled and the sprite is not drawn;
 when on it follows the item's position and rotation every frame.
 
-- Collision categories: `Physics.CollisionItemBlocking | Physics.CollisionProjectile`
+- The collider uses `Physics.CollisionProjectile` for ray queries. Its contact mask excludes physical rounds.
 - Physics: `IgnoreGravity = true`, `FixedRotation = true`; it does not push items around
 - With zero size, or with `ShieldActive = false`, it does not collide at all
 
@@ -35,7 +35,7 @@ when on it follows the item's position and rotation every frame.
   active it is immediately placed at `item position + rotated offset` via `SetTransformIgnoreContacts`.
 - `Update`, `Move` and `UpdateBroken` all call `SyncCollider()`, and `UpdateWhenInactive => true`, so the collider
   **follows every frame even while the component is inactive**.
-- With width or height 0 (and `radius = 0`) the body has no shape and intercepts nothing.
+- With width or height 0 (and `radius = 0`) no body is created and intercepts nothing.
 - `RemoveComponentSpecific` destroys the body.
 
 ### Intercepting hitscan shots
@@ -43,7 +43,9 @@ when on it follows the item's position and rotation every frame.
 The transpiler on `Projectile.DoHitscan` inserts a check before every hit callback:
 
 1. If the hit fixture's `UserData` is a `VoidShield`, the shield item gets `ActionType.OnUse` status effects;
-2. It returns a hit count greater than `MaxTargetsToHit`, **ending that ray immediately** (later targets take no damage).
+2. The ray exits the hit loop immediately, including when it could otherwise hit multiple targets.
+
+Virtualized projectiles use the same shield check in their own hit loop.
 
 So the shield only intercepts **hitscan projectiles**; physical (non-hitscan) rounds pass through it.
 
@@ -51,9 +53,12 @@ So the shield only intercepts **hitscan projectiles**; physical (non-hitscan) ro
 
 - `Draw` draws the sprite during normal item drawing; the sprite is only drawn when `ShieldActive = true`.
 - The `Item.DrawDecorativeSprites` patch also draws shields **inside an item container**.
-- The `Item.IsVisible` patch marks the item visible when the root container does not draw its contents, with
-  `alwaysdraw = true` and `ShieldActive = true`; `CaptureContainerOffset` remembers its local position inside the
-  container so it follows it.
+- For `alwaysdraw = true` and `ShieldActive = true`, the `Item.IsVisible` patch enables direct drawing if a
+  container or slot in the chain hides the item.
+- The client and server capture the position and angle of the shield item relative to the outermost container
+  when Barotrauma lays out the contents. Between layout updates the collider follows that container's physics
+  transform and the sprite follows its draw transform. The shield offset rotates with the slot.
+- Setting `alwaysdraw = false` hides the stowed sprite without disabling the active collider.
 - With `GameMain.DebugDraw` enabled the collider is drawn green (active) / red (inactive).
 
 ## Example
@@ -74,10 +79,7 @@ So the shield only intercepts **hitscan projectiles**; physical (non-hitscan) ro
 
 ## Notes
 
-- **Component registration**: `ictypes` in `SharedProject/SharedSource/Plugin.cs` currently does **not** list
-  `VoidShield` (every other item component is listed). If `<VoidShield>` has no effect, check this first.
 - Only projectiles with `hitscan="true"` are intercepted; for physical rounds and throwables use
   [ActiveProtectionSystem.md](ActiveProtectionSystem.md).
-- The collider is synced to the item every frame, so **do not** treat it as a solid wall for water or characters: its
-  categories only cover item blocking and projectiles.
+- The collider is synced to the item every frame, so **do not** treat it as a solid wall for water or characters: it only participates in ray queries.
 - `width`/`height`/`radius`/`offset` are display units (pixels); internally they are divided by 100 into metres.

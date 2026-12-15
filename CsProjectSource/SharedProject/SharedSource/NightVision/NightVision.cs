@@ -28,23 +28,19 @@ internal sealed class ThermalSettings(ContentXElement element)
     }
 }
 
-public sealed partial class NightVision : ItemComponent
+internal sealed class NightVisionSettings
 {
     private static readonly Vector2 DefaultGain = new(6f, 16f);
+    internal const float DefaultNoise = 0.04f, DefaultGrainSize = 1f, DefaultScanline = 0.04f,
+        DefaultScanlineWidth = 1f, DefaultVignette = 0.22f, DefaultLens = 0f, DefaultAmbientBoost = 0.25f;
 
     public Color? Color { get; }
     public float ColorFilterRatio { get; }
     public Vector2 Gain { get; }
     internal ThermalSettings? Thermal { get; }
-    [Serialize(0.04f, IsPropertySaveable.No)] public float Noise { get; set; }
-    [Serialize(1f, IsPropertySaveable.No)] public float GrainSize { get; set; }
-    [Serialize(0.04f, IsPropertySaveable.No)] public float Scanline { get; set; }
-    [Serialize(1f, IsPropertySaveable.No)] public float ScanlineWidth { get; set; }
-    [Serialize(0.22f, IsPropertySaveable.No)] public float Vignette { get; set; }
-    [Serialize(0f, IsPropertySaveable.No)] public float Lens { get; set; }
-    [Serialize(0.25f, IsPropertySaveable.No)] public float AmbientBoost { get; set; }
+    internal float Noise, GrainSize, Scanline, ScanlineWidth, Vignette, Lens, AmbientBoost;
 
-    public NightVision(Item item, ContentXElement element) : base(item, element)
+    internal NightVisionSettings(ContentXElement element)
     {
         string? color = element.GetAttribute("color")?.Value;
         Color = string.IsNullOrWhiteSpace(color) ? null : XMLExtensions.ParseColor(color);
@@ -53,6 +49,18 @@ public sealed partial class NightVision : ItemComponent
         Gain = ParseGain(element.GetAttribute("gain")?.Value);
         if (element.GetChildElement("thermal") is { } thermal) Thermal = new(thermal);
     }
+
+    // ItemComponent deserializes these properties for equipment. Afflictions have no item.
+    internal static NightVisionSettings FromAffliction(ContentXElement element) => new(element)
+    {
+        Noise = element.GetAttributeFloat("noise", DefaultNoise),
+        GrainSize = element.GetAttributeFloat("grainsize", DefaultGrainSize),
+        Scanline = element.GetAttributeFloat("scanline", DefaultScanline),
+        ScanlineWidth = element.GetAttributeFloat("scanlinewidth", DefaultScanlineWidth),
+        Vignette = element.GetAttributeFloat("vignette", DefaultVignette),
+        Lens = element.GetAttributeFloat("lens", DefaultLens),
+        AmbientBoost = element.GetAttributeFloat("ambientboost", DefaultAmbientBoost)
+    };
 
     private static Vector2 ParseGain(string? value)
     {
@@ -67,4 +75,28 @@ public sealed partial class NightVision : ItemComponent
 
         return DefaultGain;
     }
+}
+
+public sealed partial class NightVision(Item item, ContentXElement element) : ItemComponent(item, element)
+{
+    internal NightVisionSettings Settings { get; } = new(element);
+
+    public Color? Color => Settings.Color;
+    public float ColorFilterRatio => Settings.ColorFilterRatio;
+    public Vector2 Gain => Settings.Gain;
+
+    [Serialize(NightVisionSettings.DefaultNoise, IsPropertySaveable.No)]
+    public float Noise { get => Settings.Noise; set => Settings.Noise = value; }
+    [Serialize(NightVisionSettings.DefaultGrainSize, IsPropertySaveable.No)]
+    public float GrainSize { get => Settings.GrainSize; set => Settings.GrainSize = value; }
+    [Serialize(NightVisionSettings.DefaultScanline, IsPropertySaveable.No)]
+    public float Scanline { get => Settings.Scanline; set => Settings.Scanline = value; }
+    [Serialize(NightVisionSettings.DefaultScanlineWidth, IsPropertySaveable.No)]
+    public float ScanlineWidth { get => Settings.ScanlineWidth; set => Settings.ScanlineWidth = value; }
+    [Serialize(NightVisionSettings.DefaultVignette, IsPropertySaveable.No)]
+    public float Vignette { get => Settings.Vignette; set => Settings.Vignette = value; }
+    [Serialize(NightVisionSettings.DefaultLens, IsPropertySaveable.No)]
+    public float Lens { get => Settings.Lens; set => Settings.Lens = value; }
+    [Serialize(NightVisionSettings.DefaultAmbientBoost, IsPropertySaveable.No)]
+    public float AmbientBoost { get => Settings.AmbientBoost; set => Settings.AmbientBoost = value; }
 }

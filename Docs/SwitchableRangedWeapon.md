@@ -69,6 +69,8 @@ crosshair. Switching sends an entity event so the server sees the same state.
 
 ### Input and HUD (client)
 
+`drawhudwhenequipped` defaults to `true` for both VCE weapon components. The equipped HUD processes switching and trigger release.
+
 | Setting | Default | Description |
 | --- | --- | --- |
 | `SRW_SwitchKey` | `F` | Switch projectile / slot |
@@ -88,17 +90,14 @@ crosshair. Switching sends an entity event so the server sees the same state.
 
 ```xml
 <Item identifier="sample_switchable_rifle" ...>
-  <RangedWeapon reload="0.5" ProjectileCount="1" Spread="0.05" />
-
-  <SwitchableRangedWeapon
+  <SwitchableRangedWeapon reload="0.5" ProjectileCount="1" Spread="0.05"
       switchableFiremodes="Safe,Semi,Burst"
       switchableSlots="0,1"
       shotsPerBurst="3"
       burstReload="0.12"
       botreload="0.9"
-      checkMagCondition="true">
-    <TrajectoryCalculator ShouldDrawTrajectory="true" TimeOfFly="1.2" DrawColor="255,0,0,128" />
-  </SwitchableRangedWeapon>
+      checkMagCondition="true" />
+  <TrajectoryCalculator ShouldDrawTrajectory="true" TimeOfFly="1.2" DrawColor="255,0,0,128" />
 </Item>
 ```
 

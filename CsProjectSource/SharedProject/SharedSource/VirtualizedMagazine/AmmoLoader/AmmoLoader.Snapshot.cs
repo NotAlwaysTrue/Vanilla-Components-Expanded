@@ -16,7 +16,7 @@ public sealed partial class AmmoLoader
     private const int MaxSnapshotPages = 16384;
     private const int MaxSnapshotBytes = SnapshotPageSize * MaxSnapshotPages;
     private sealed record Snapshot(uint Revision, Dictionary<string, int> Stock, SupplyPool[]? Supplies = null,
-        bool SupplyError = false, int TargetSlot = 0);
+        bool SupplyError = false);
 
     /// <summary>
     /// Serialises the current state. Large payloads are Brotli-compressed and Base64-encoded behind a '~' prefix:
@@ -25,7 +25,7 @@ public sealed partial class AmmoLoader
     /// </summary>
     private string EncodeSnapshot()
     {
-        var snapshot = new Snapshot(revision, new Dictionary<string, int>(Stock.Counts), supplies, supplyError, TargetSlot);
+        var snapshot = new Snapshot(revision, new Dictionary<string, int>(Stock.Counts), supplies, supplyError);
         byte[] json = JsonSerializer.SerializeToUtf8Bytes(snapshot);
         if (json.Length is > SnapshotPageSize and <= MaxSnapshotBytes)
         {

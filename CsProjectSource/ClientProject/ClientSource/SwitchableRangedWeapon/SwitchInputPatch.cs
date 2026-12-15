@@ -31,8 +31,9 @@ namespace VCE_SRW
                     {
                         foreach (SwitchableRangedWeapon weapon in heldItem.GetComponents<SwitchableRangedWeapon>())
                         {
+                            if (!weapon.DrawHudWhenEquipped) { continue; }
                             if (weapon.maxfiremodeselectable > 1) { nextFireModeKey = weapon.fireModeswitchKey; }
-                            if (weapon.maxselectable > 1 || weapon is BackpackFedWeapon) { nextProjectileKey = weapon.ModeSwitchKey; }
+                            if (weapon is BackpackFedWeapon backpack ? backpack.SlotCount > 1 : weapon.maxselectable > 1) { nextProjectileKey = weapon.ModeSwitchKey; }
                         }
                     }
                 }

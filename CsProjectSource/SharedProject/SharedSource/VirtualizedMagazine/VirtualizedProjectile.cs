@@ -7,7 +7,24 @@ namespace VCE_VirtualizedMagazine
 {
     public partial class VirtualizedProjectile : Projectile
     {
-        public VirtualizedProjectile(Item item, ContentXElement element) : base(item, element) { }
+        private readonly List<StatusEffect>? uncontainedEffects;
+
+        public VirtualizedProjectile(Item item, ContentXElement element) : base(item, element)
+        {
+            // Vanilla leaves this readonly dictionary null on items without any static effects.
+            if (statusEffectLists == null)
+            {
+                AccessTools.FieldRefAccess<ItemComponent, Dictionary<ActionType, List<StatusEffect>>>(
+                    this, nameof(statusEffectLists)) = new();
+            }
+            uncontainedEffects = statusEffectLists.GetValueOrDefault(ActionType.OnNotContained);
+            Hitscan = true;
+            RemoveOnHit = false;
+        }
+
+        internal VirtualizedMagazine? Magazine =>
+            Item.ParentInventory?.Owner is Item owner && owner.GetComponent<VirtualizedMagazine>() is { } magazine &&
+            Item.ParentInventory == magazine.Inventory ? magazine : null;
 
         private Identifier ammoIdentifier;
 #if SERVER
@@ -48,6 +65,10 @@ namespace VCE_VirtualizedMagazine
                 statusEffectLists[type] = effects;
             }
 
+            if (uncontainedEffects != null)
+            {
+                statusEffectLists[ActionType.OnNotContained] = uncontainedEffects;
+            }
             Hitscan = true;
             RemoveOnHit = false;
             HitScanCount = prefab.HitScanCount;
@@ -92,7 +113,7 @@ namespace VCE_VirtualizedMagazine
             User = user;
 
             if (Attack != null) { Attack.DamageMultiplier = damageMultiplier; }
-            foreach (var statusEffect in Item.GetStatusEffectsOfType(ActionType.OnImpact))
+            foreach (var statusEffect in GetStatusEffectsOfType(ActionType.OnImpact))
             {
                 foreach (var explosion in statusEffect.Explosions)
                 {
@@ -224,6 +245,7 @@ namespace VCE_VirtualizedMagazine
             {
                 var h = results[i];
                 Vector2 hitWorldPos = ConvertUnits.ToDisplayUnits(h.Point) + (h.Submarine?.Position ?? Vector2.Zero);
+                if (VCE_VoidShield.Projectile_DoHitscan_Patch.Intercept(this, h)) { return hitWorldPos; }
                 if (HandleProjectileCollision(h.Fixture, hitWorldPos, round))
                 {
                     hitCount++;

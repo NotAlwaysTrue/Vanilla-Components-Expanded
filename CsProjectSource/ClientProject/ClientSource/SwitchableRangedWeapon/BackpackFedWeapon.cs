@@ -4,11 +4,6 @@ namespace VCE_SRW
 {
     public partial class BackpackFedWeapon
     {
-        partial void LaunchProjSpecific()
-        {
-            base.LaunchProjSpecific();
-        }
-
         public override void DrawHUD(SpriteBatch spriteBatch, Character character)
         {
             BaseDrawHUD(spriteBatch, character);
@@ -22,9 +17,10 @@ namespace VCE_SRW
             if (maxfiremodeselectable > 1)
             {
                 localtag = switchableFiremodes.ElementAt(currentFireModeSelected).ToString();
-                localstr = TextManager.Get(localtag).Fallback(localtag);
+                localstr = TextManager.Get("SwitchableWeapon." + localtag).Fallback(TextManager.Get(localtag)).Fallback(localtag);
                 GUI.DrawString(spriteBatch, FireModePos, localstr, TextColor, forceUpperCase: ForceUpperCase.Yes);
             }
+            if (SlotCount == 0) { return; }
             if (allowedSelfContainerIndex.Count > 0 && CurrentSlotIndex < allowedSelfContainerIndex.Count)
             {
                 localstr = TextManager.Get("SwitchableWeapon.SelfContainer#" + CurrentSlotIndex).Fallback(CurrentSlotIndex.ToString());
@@ -48,7 +44,7 @@ namespace VCE_SRW
             // The base HUD update already processes fire mode and trigger input once.
             if (!CanSwitchModes(character) || !character.HeldItems.Contains(item)) { return; }
 
-            if (ModeSwitchKey.IsHit())
+            if (SlotCount > 1 && ModeSwitchKey.IsHit())
             {
                 CurrentSlotIndex += 1;
                 GameMain.Client?.CreateEntityEvent(Item, new Item.ChangePropertyEventData(this.SerializableProperties["CurrentSlotIndex".ToIdentifier()], this));

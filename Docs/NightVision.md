@@ -1,13 +1,13 @@
 # NightVision
 
 - Type: `VCE_NightVision.NightVision : ItemComponent` with client-side rendering
-- XML element: `<NightVision>` on an equippable item
+- XML element: `<NightVision>` directly inside a device `<Item>` or an `<Affliction>` definition
 - Sources: [NightVision.cs](../CsProjectSource/SharedProject/SharedSource/NightVision/NightVision.cs), [client rendering](../CsProjectSource/ClientProject/ClientSource/NightVision), [NightVision.fx](../CsProjectSource/Shaders/NightVision.fx)
 - Settings: `vce.nightvision.toggle` (default `K`), `vce.nightvision.samplepoint` (default `Cursor`), `vce.nightvision.targetbrightness` (default `-1`) and `vce.nightvision.ambient` (default `true`)
 
 ## Overview
 
-Night vision renders for the local player while its switch is enabled and the controlled character wears an eligible device. The goggles can brighten a dark compartment, tint the scene, and optionally highlight nearby characters. The world filter leaves the HUD in its usual colors. **Toggle Night Vision** accepts a keyboard or mouse binding and cycles through night vision with thermal imaging, night vision only, and off. Devices without an active thermal configuration switch between night vision and off. Changes take effect immediately. Each round starts with night vision and thermal imaging enabled, and the selected mode applies across equipment changes.
+Night vision renders for the local player while its switch is enabled and the controlled character wears an eligible device or has an active night vision affliction. It can brighten a dark compartment, tint the scene, and optionally highlight nearby characters. The world filter leaves the HUD in its usual colors. **Toggle Night Vision** accepts a keyboard or mouse binding and cycles through night vision with thermal imaging, night vision only, and off. Sources without an active thermal configuration switch between night vision and off. Each round starts with night vision and thermal imaging enabled. The selected mode persists across equipment and affliction changes.
 
 ## Properties
 
@@ -50,10 +50,33 @@ Add `<Thermal />` inside `<NightVision>` to enable thermal rendering with the de
 - **Thermal overlay.** `Edge` draws a colored outline with a bright inner halo and a fainter outer halo. `Full` fills the silhouettes of targets and their worn equipment. The device refreshes the target list and mask at the configured rate. A cached mask follows camera movement between captures.
 - **Silhouettes.** The mask uses the native wearable layers and interpolated limb poses. Limbs retain their thermal coverage when the normal character draw hides them through a limb setting or worn item. The mask runs at half the scene dimensions with a maximum width or height of 1920 pixels.
 - **Eligibility.** Normal selection skips the wearer, disabled or removed characters, and characters marked thermally hidden or undetectable. `ForceDraw` bypasses these visibility rules, the distance and viewport filters, and the target count limit. It always excludes dead and removed characters. Thermal targets are selected without a per-target line-of-sight check.
-- **Wearer.** The item component activates on equip and handles the local toggle in the item's update. Unequipping, dropping, or breaking the active device stops its effect. The renderer selects eligible devices from the controlled character's equipment slots, with priority given to the most recently equipped device.
-- **Required items.** Add `<RequiredItem>` directly under `<NightVision>` to gate activation and rendering. The component checks non-optional requirements using the game's related-item rules. If a requirement stops matching, the device stops rendering. It can resume when the requirement is met again and the switch is still on. A failed attempt to switch on displays the requirement's `Msg` if configured.
+- **Priority.** The most recently equipped usable device takes priority. Next comes the first usable device inside worn gear, in character slot, container and item order. The strongest active night vision affliction supplies the fallback settings. Only one filter renders at a time.
+- **Required items.** On equipment, add `<RequiredItem>` directly under `<NightVision>` to gate activation and rendering. The component checks non-optional requirements using the game's related-item rules. If a requirement stops matching, the device stops rendering. It can resume when the requirement is met again and the switch is still on. A failed attempt to switch on displays the requirement's `Msg` if configured.
 
-## Example
+## Devices inside worn gear
+
+A device can provide night vision and thermal imaging from a slot inside a worn helmet, headset, inner garment or outer suit (`Head`, `Headset`, `InnerClothes`, `OuterClothes`). The game checks each container on the worn item, including stacks. It skips backpacks (`Bag`), ordinary inventory slots, hand-held containers and containers inside containers.
+
+Keep `<NightVision>` on the device. The host only needs an `<ItemContainer>` that accepts it. Both items must be intact and enabled. A `Contained` battery requirement applies to the device's own inventory. Removing either item or exhausting a required battery makes the next eligible source take over without changing the selected mode.
+
+## Affliction example
+
+Place one `<NightVision>` directly under the affliction definition in an afflictions file, alongside any `<Effect>` elements. The filter becomes available when strength is positive and reaches `ActivationThreshold`. It stops when strength falls below that threshold, reaches zero, or the affliction is removed. The same filter and thermal settings work without any equipped item. Item requirements apply only to equipment.
+
+```xml
+<Afflictions>
+  <Affliction identifier="example_nightvision" type="buff" isbuff="true"
+              maxstrength="100" activationthreshold="5">
+    <NightVision Gain="2,8" AmbientBoost="0.25">
+      <Thermal Mode="Edge" />
+    </NightVision>
+  </Affliction>
+</Afflictions>
+```
+
+Apply `example_nightvision` at strength 5 or higher to enable it. Omit `<Thermal />` for night vision alone.
+
+## Equipment example
 
 Add this component alongside a head-slot `Wearable` for a partial green tint with orange thermal edges.
 
@@ -69,7 +92,7 @@ For brightness-only night vision with an automatic 2×–8× multiplier, use `<N
 
 Use `<RequiredItem Items="batterycell" Type="Contained" />` inside `<NightVision>` on a device with an item container to require a charged battery cell. Use `Type="Picked"` for an item in the wearer's inventory or `Type="Equipped"` for a worn or held item.
 
-The local test pack includes an example wearable. [Test item XML](../.Test/testItems.xml)
+In the [local test pack](../.Test/testItems.xml), insert `vcenightvisiontest` or `vcenightvisionedge` into `vcenightvisionhelmet`. Wear the helmet and cycle modes with the toggle key. With no other source active, moving the goggles to a backpack or removing the helmet should clear the filter.
 
 ## Notes
 

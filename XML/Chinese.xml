@@ -4,6 +4,45 @@
   <entitydescription.vceluacomponent>使用 Lua 脚本进行嵌入式编程</entitydescription.vceluacomponent>
   <entityname.vceammoloader>通用装弹机</entityname.vceammoloader>
   <entitydescription.vceammoloader>投入弹药包储存弹药，按编排装填入弹匣。</entitydescription.vceammoloader>
+  <entitydescription.wip_vceammoloader>双手搬运，安装在地板上，可用扳手拆卸。投入弹药包储存弹药，按编排装填虚拟弹匣。</entitydescription.wip_vceammoloader>
+  <entityname.wip_vceammoloader>通用装弹机</entityname.wip_vceammoloader>
+  <entityname.wip_vceportableammoloader>便携装弹器</entityname.wip_vceportableammoloader>
+  <entitydescription.wip_vceportableammoloader>将弹药包中的弹药装入虚拟弹匣。</entitydescription.wip_vceportableammoloader>
+  <vce.armor.level>护甲等级：[level]</vce.armor.level>
+  <vce.armor.type.metal>金属</vce.armor.type.metal>
+  <vce.armor.type.composite>复合材料</vce.armor.type.composite>
+  <vce.armor.type.ceramic>陶瓷</vce.armor.type.ceramic>
+  <vce.armor.type.custom>自定义损耗</vce.armor.type.custom>
+  <vce.armor.coverage>防护部位：[limbs]</vce.armor.coverage>
+  <vce.armor.targets>防护对象：[targets]</vce.armor.targets>
+  <vce.armor.any>所有伤害和状态效果</vce.armor.any>
+  <vce.armor.none>未配置</vce.armor.none>
+  <vce.armor.resistance>穿透抗性：[percent]%（削减 [levels] 级穿透）</vce.armor.resistance>
+  <vce.armor.damage>穿透后伤害：×[multiplier]</vce.armor.damage>
+  <vce.armor.clamp>穿透等级限制在 0–10 级</vce.armor.clamp>
+  <vce.armor.ricochet>跳弹概率：[chance]%（穿透等级低于 [limit] 时）</vce.armor.ricochet>
+  <vce.armor.nowear>防护时不消耗耐久</vce.armor.nowear>
+  <vce.armor.hits>标准承受次数：[hits]</vce.armor.hits>
+  <vce.armor.condition>耐久基准：[condition]</vce.armor.condition>
+  <vce.armor.divisor>损耗除数：[divisor]</vce.armor.divisor>
+  <vce.armor.effect>附加效果：[name] ×[factor]</vce.armor.effect>
+  <vce.armor.vitality>（随最大生命值缩放）</vce.armor.vitality>
+  <vce.armor.platecarrier>可安装防护插板</vce.armor.platecarrier>
+  <vce.armor.plateslot>防护插板：第 [slot] 格</vce.armor.plateslot>
+  <vce.armor.helmet>头盔灯开启时防护失效</vce.armor.helmet>
+  <switchableweapon.safe>保险</switchableweapon.safe>
+  <switchableweapon.auto>全自动</switchableweapon.auto>
+  <switchableweapon.semi>半自动</switchableweapon.semi>
+  <switchableweapon.burst>点射</switchableweapon.burst>
+  <switchableweapon.firemode.primary>主弹槽</switchableweapon.firemode.primary>
+  <switchableweapon.firemode.secondary>副弹槽</switchableweapon.firemode.secondary>
+  <switchableweapon.firemode.misc>弹槽 [ModeNum]</switchableweapon.firemode.misc>
+  <srw.switchkey>切换弹药来源</srw.switchkey>
+  <srw.switchkey.tooltip>瞄准时切换当前弹药来源。</srw.switchkey.tooltip>
+  <srw.firemodeswitchkey>切换射击模式</srw.firemodeswitchkey>
+  <srw.firemodeswitchkey.tooltip>瞄准时切换射击模式。</srw.firemodeswitchkey.tooltip>
+  <srw.caculatorsteppersecond>弹道每秒采样次数</srw.caculatorsteppersecond>
+  <srw.caculatorsteppersecond.tooltip>每秒模拟的弹道采样点数。</srw.caculatorsteppersecond.tooltip>
   <vce.ammoloader.plan>编排</vce.ammoloader.plan>
   <vce.ammoloader.loadpreset>加载预设</vce.ammoloader.loadpreset>
   <vce.ammoloader.delete>×</vce.ammoloader.delete>
@@ -32,6 +71,19 @@
   <vce.ammoloader.check>装填检查</vce.ammoloader.check>
   <vce.ammoloader.needstock>需求 / 库存</vce.ammoloader.needstock>
   <vce.ammoloader.targetslot>目标弹匣</vce.ammoloader.targetslot>
+  <vce.ammoloader.loadall>批量装填</vce.ammoloader.loadall>
+  <vce.ammoloader.unloadall>批量回库</vce.ammoloader.unloadall>
+  <vce.ammoloader.loadallhint>按槽位顺序应用当前编排，跳过已满、不兼容或库存不足的弹匣。输出槽放不下的留在机架。</vce.ammoloader.loadallhint>
+  <vce.ammoloader.unloadallhint>将机架内所有弹匣的内容退回库存。</vce.ammoloader.unloadallhint>
+  <vce.ammoloader.search>搜索</vce.ammoloader.search>
+  <vce.ammoloader.searchhint>按名称或标识符筛选库存</vce.ammoloader.searchhint>
+  <vce.ammoloader.nomatch>没有匹配的库存</vce.ammoloader.nomatch>
+  <vce.ammoloader.missing>缺少</vce.ammoloader.missing>
+  <vce.ammoloader.eligible>可处理弹匣</vce.ammoloader.eligible>
+  <vce.ammoloader.completed>完成</vce.ammoloader.completed>
+  <vce.ammoloader.skipped>跳过</vce.ammoloader.skipped>
+  <vce.ammoloader.retained>留在机架</vce.ammoloader.retained>
+  <vce.ammoloader.stale>库存已变化，请核对后重试</vce.ammoloader.stale>
   <vce.ammoloader.load>开始装填</vce.ammoloader.load>
   <vce.ammoloader.confirmreplace>当前编排有未保存的修改，确定覆盖并加载所选预设？</vce.ammoloader.confirmreplace>
   <vce.ammoloader.nopresets>暂无兼容预设</vce.ammoloader.nopresets>
@@ -76,7 +128,7 @@
   <entitydescription.vcenightvisionlamp>可切换明暗，用于对比夜视效果。</entitydescription.vcenightvisionlamp>
   <vce.nightvision.ambient>允许夜视仪提高环境光</vce.nightvision.ambient>
   <vce.nightvision.toggle>切换夜视仪</vce.nightvision.toggle>
-  <vce.nightvision.toggle.tooltip>佩戴夜视仪时，按此键在夜视和热成像、仅夜视、关闭之间切换。</vce.nightvision.toggle.tooltip>
+  <vce.nightvision.toggle.tooltip>装备或角色状态提供夜视时，按此键在夜视和热成像、仅夜视、关闭之间切换。</vce.nightvision.toggle.tooltip>
   <vce.nightvision.samplepoint>夜视采样点</vce.nightvision.samplepoint>
   <vce.nightvision.samplepoint.tooltip>选择自动曝光采样范围的中心。</vce.nightvision.samplepoint.tooltip>
   <vce.nightvision.samplepoint.cursor>鼠标位置</vce.nightvision.samplepoint.cursor>

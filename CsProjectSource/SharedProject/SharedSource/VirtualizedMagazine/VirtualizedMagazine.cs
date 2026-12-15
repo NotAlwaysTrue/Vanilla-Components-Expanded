@@ -12,6 +12,12 @@ namespace VCE_VirtualizedMagazine
     {
         public static Dictionary<Identifier, ItemPrefab> ChachedPrefabs = new();
 
+        internal static void ClearCache()
+        {
+            ChachedPrefabs.Clear();
+            ChachedElements.Clear();
+        }
+
         public static ItemPrefab GetItemPrefab(Identifier id)
         {
             ItemPrefab returnval;
@@ -144,6 +150,8 @@ namespace VCE_VirtualizedMagazine
             "</ItemContainer>";
         private static readonly ContentXElement containerContentXElement = new(null, XElement.Parse(containerXML));
         private static readonly Identifier virtprojID = new("VCE_VirtualizedProjectile");
+        private const int RoundsPerPage = 128;
+        private bool poppedSinceRefresh;
 
         public Stack<Identifier> LoadedAmmoIdentifiers
         {
@@ -161,7 +169,8 @@ namespace VCE_VirtualizedMagazine
             }
             set
             {
-                var data = value.ToList();
+                var data = value?.ToList() ?? [];
+                LoadedAmmoIdentifiers.Clear();
                 LoadAmmoArray(ref data);
             }
         }
@@ -200,8 +209,6 @@ namespace VCE_VirtualizedMagazine
             get; private set;
         }
 
-        private Item VPItem;
-
         public VirtualizedMagazine(Item item, ContentXElement element) : base(item, containerContentXElement)
         {
             var ammoarray = element.GetAttributeIdentifierArray("ProjectileIdentifiers", []).ToList();
@@ -226,7 +233,7 @@ namespace VCE_VirtualizedMagazine
 
         public void UnLoadAmmoArray(out List<Identifier> outarray)
         {
-            outarray = LoadedAmmoIdentifiers.ToList();
+            outarray = LoadedAmmoIdentifiersArray.ToList();
             LoadedAmmoIdentifiers.Clear();
             UpdateAmmoData(Inventory.FindItemByIdentifier(virtprojID));
         }
@@ -259,17 +266,20 @@ namespace VCE_VirtualizedMagazine
 
         public bool IsAmmoCompatible(Identifier id) =>
             ElementHelper.GetItemPrefab(id) is { } prefab &&
+            ElementHelper.GetFirstComponentElementByID<Projectile>(id) != null &&
             (AllowedAmmoTags.Count == 0 || PrefabHasTag(prefab, AllowedAmmoTags));
 
         public override void Update(float deltaTime, Camera cam)
         {
 #if SERVER
             FlushPendingAmmoState();
+#elif CLIENT
+            UpdateAmmoSync();
 #endif
+            if (transfer != null && !transfer.Advance(deltaTime)) { transfer = null; }
             if (!string.IsNullOrEmpty(SpawnWithId) && !AlwaysContainedItemsSpawned)
             {
                 SpawnAlwaysContainedItems();
-                AlwaysContainedItemsSpawned = true;
             }
 
             if (item.ParentInventory is CharacterInventory ownerInventory)
@@ -309,29 +319,35 @@ namespace VCE_VirtualizedMagazine
 
         public override bool Use(float deltaTime, Character character = null)
         {
-            LoadedAmmoIdentifiers.TryPop(out _);
-            return UpdateAmmoData(Inventory.FindItemByIdentifier(virtprojID)); ;
-        }
-
-        public bool UpdateAmmoData(Item item = null)
-        {
-            RoundsVersion++;
-            Item.Condition = LoadedAmmoIdentifiers.Count;
-            SyncAmmoState();
-            if (item != null && VPItem == null && VPItem != item) { VPItem = item; }
-            if (VPItem == null && item == null) { return false; }
-            item = item ?? VPItem;
-            var ammo = TopIdentifier;
-            item.GetComponent<VirtualizedProjectile>().ParseProjectileData(ammo);
-            item.tags = ItemPrefab.FindByIdentifier(ammo)?.Tags?.ToHashSet() ?? [];
+            if (!LoadedAmmoIdentifiers.TryPop(out _)) { return false; }
+            poppedSinceRefresh = true;
+            UpdateAmmoData(Inventory.FindItemByIdentifier(virtprojID));
             return true;
         }
 
-        partial void SyncAmmoState();
+        public bool UpdateAmmoData(Item? item = null)
+        {
+            bool topPop = poppedSinceRefresh;
+            poppedSinceRefresh = false;
+            RoundsVersion++;
+            SyncAmmoState(topPop);
+            Item.Condition = LoadedAmmoIdentifiers.Count;
+            var proxy = item ?? Inventory?.FindItemByIdentifier(virtprojID);
+            if (proxy?.GetComponent<VirtualizedProjectile>() is not { } projectile) { return false; }
+            var ammo = TopIdentifier;
+            projectile.ParseProjectileData(ammo);
+            proxy.tags = ammo.IsEmpty ? [] : ElementHelper.GetItemPrefab(ammo)?.Tags?.ToHashSet() ?? [];
+            return true;
+        }
+
+        partial void SyncAmmoState(bool topPop);
 
 
         public override void OnItemLoaded()
         {
+#if SERVER
+            SyncAmmoState(false);
+#endif
             VirtualizedTags.Add(item, VirtualizedTags.Magazine);
             Inventory.AllowSwappingContainedItems = AllowSwappingContainedItems;
             containableItemIdentifiers = slotRestrictions.SelectMany(s => s.ContainableItems?.SelectMany(ri => ri.Identifiers) ?? Enumerable.Empty<Identifier>()).ToImmutableHashSet();
@@ -353,7 +369,13 @@ namespace VCE_VirtualizedMagazine
                     {
                         //legacy support: before item stacking was implemented, revolver for example had a separate slot for each bullet
                         //now there's just one, try to put the extra items where they fit (= stack them)
-                        Inventory.TryPutItem(item, user: null, createNetworkEvent: false);
+                        foreach (ushort id in itemIds[i])
+                        {
+                            if (Entity.FindEntityByID(id) is Item extra && extra.Prefab.Identifier == virtprojID)
+                            {
+                                Inventory.TryPutItem(extra, user: null, createNetworkEvent: false);
+                            }
+                        }
                         continue;
                     }
                     foreach (ushort id in itemIds[i])
@@ -382,18 +404,23 @@ namespace VCE_VirtualizedMagazine
             }
 
             SetContainedItemPositions();
+            UpdateAmmoData();
         }
 
         private void OnContainedSpawn(Item i)
         {
-            VPItem = i;
             AlwaysContainedItemsSpawned = true;
             UpdateAmmoData(i);
         }
 
         private void SpawnAlwaysContainedItems()
         {
-            if (AlwaysContainedItemsSpawned) { return; }
+            if (AlwaysContainedItemsSpawned || GameMain.NetworkMember is { IsClient: true }) { return; }
+            if (Inventory?.FindItemByIdentifier(virtprojID) is { } existing)
+            {
+                OnContainedSpawn(existing);
+                return;
+            }
             ItemPrefab.Prefabs.TryGet(virtprojID, out var prefab);
             if (prefab != null && Inventory != null && Inventory.CanProbablyBePut(prefab))
             {
@@ -410,24 +437,30 @@ namespace VCE_VirtualizedMagazine
                 else
                 {
                     IsActive = true;
-                    Entity.Spawner?.AddItemToSpawnQueue(prefab, Inventory, spawnIfInventoryFull: false, onSpawned: OnContainedSpawn);
+                    if (Entity.Spawner is not { Removed: false } spawner) { return; }
+                    AlwaysContainedItemsSpawned = true;
+                    spawner.AddItemToSpawnQueue(prefab, Inventory, spawnIfInventoryFull: false, onSpawned: OnContainedSpawn);
                 }
             }
         }
 
+        private RoundTransfer? transfer;
+
         public override bool Combine(Item item, Character user)
         {
-            if (item.Condition == 0 || Item.Condition == Item.MaxCondition) { return base.Combine(item, user); }
-            var target = item.GetComponent<VirtualizedMagazine>();
-            if (target == null) { return base.Combine(item, user); ; }
-            target.UnLoadAmmoArray(out var t);
-            PushAmmoArray(ref t);
-            // Rejected rounds are top-first; restore them bottom-first to preserve feed order.
-            t.Reverse();
-            target.PushAmmoArray(ref t);
-            Item.Condition = LoadedAmmoIdentifiers.Count;
-            target.Item.Condition = target.LoadedCount;
-
+            if (item.GetComponent<VirtualizedMagazine>() == null && item.GetComponent<VirtualizedAmmoStorage>() == null)
+            {
+                return base.Combine(item, user);
+            }
+            if (transfer != null) { return transfer.Matches(item, Item); }
+            var next = RoundTransfer.Create(item, this, MaxSize, user, baseSeconds: 1);
+            if (next == null) { return false; }
+            // Returning true on the client sends vanilla's Combine event. Only the authority changes inventory.
+            if (GameMain.NetworkMember is not { IsClient: true })
+            {
+                IsActive = true;
+                transfer = next;
+            }
             return true;
         }
     }

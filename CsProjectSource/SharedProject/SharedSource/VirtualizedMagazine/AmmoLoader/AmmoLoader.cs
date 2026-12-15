@@ -11,9 +11,8 @@ public sealed partial class AmmoLoader : ItemComponent, IServerSerializable, ICl
     private XElement? invalidStock;
     private uint revision;
     private float scanTimer;
-    private ushort observedTarget;
-    private uint observedRoundsVersion;
-    private int targetSlot;
+    private readonly List<(ushort Id, uint Version)> observedRack = [];
+    private int targetSlot = 0;
 
     [Serialize(0, IsPropertySaveable.No)]
     public int InputContainerIndex { get; set; }
@@ -30,8 +29,9 @@ public sealed partial class AmmoLoader : ItemComponent, IServerSerializable, ICl
     [Serialize("", IsPropertySaveable.No)]
     public string TextPrefix { get; set; } = "";
 
-    public VirtualizedMagazine? Target => targetContainer?.Inventory?.GetItemAt(TargetSlot)?.GetComponent<VirtualizedMagazine>();
-    /// <summary>Rack slot the machine loads into, picked with the arrows in the I/O window.</summary>
+    public VirtualizedMagazine? Target => targetContainer?.Inventory?.GetItemAt(TargetSlot) is { Removed: false, IsInRemoveQueue: false } target
+        ? target.GetComponent<VirtualizedMagazine>() : null;
+    /// <summary>Local rack selection. Single-target requests carry the item ID.</summary>
     public int TargetSlot => TargetSlotCount <= 0 ? 0 : Math.Clamp(targetSlot, 0, TargetSlotCount - 1);
     public int TargetSlotCount => targetContainer?.Inventory?.Capacity ?? 0;
     public ItemContainer? InputContainer => inputContainer;
@@ -40,7 +40,7 @@ public sealed partial class AmmoLoader : ItemComponent, IServerSerializable, ICl
     public uint StateRevision => revision;
     private bool IsAuthority => GameMain.NetworkMember is not { IsClient: true };
     public bool Ready => invalidStock == null && inputContainer != null && targetContainer != null &&
-        inputContainer != targetContainer && Item.Condition > 0;
+        inputContainer != targetContainer && !Item.Removed && !Item.IsInRemoveQueue && Item.Condition > 0;
 
     public AmmoLoader(Item item, ContentXElement element) : base(item, element)
     {
@@ -56,11 +56,11 @@ public sealed partial class AmmoLoader : ItemComponent, IServerSerializable, ICl
         if (outputContainer == inputContainer || outputContainer == targetContainer) { outputContainer = null; }
         // The target container may be a magazine rack: the player picks which slot feeds the machine.
         int targetCapacity = targetContainer?.Inventory?.Capacity ?? 0;
-        if (inputContainer == targetContainer || outputContainer == targetContainer || targetCapacity < 1)
+        if (containers.Length < 3 || inputContainer == null || inputContainer == targetContainer || targetCapacity < 1)
         {
             inputContainer = targetContainer = null;
             VanillaComponentsExpanded.VCEPlugin.DebugConsole.AddWarning(
-                $"AmmoLoader on {Item.Prefab.Identifier} needs separate input and non-empty target ItemContainers.");
+                $"AmmoLoader on {Item.Prefab.Identifier} needs three ItemContainers with separate input and non-empty target.");
         }
         InitClient();
     }
@@ -210,27 +210,31 @@ public sealed partial class AmmoLoader : ItemComponent, IServerSerializable, ICl
                 changed = true;
             }
         }
-        var target = Target;
-        ushort targetId = target?.Item.ID ?? 0;
-        uint roundsVersion = target?.RoundsVersion ?? 0;
-        if (observedTarget != targetId || observedRoundsVersion != roundsVersion)
-        {
-            observedTarget = targetId;
-            observedRoundsVersion = roundsVersion;
-            changed = true;
-        }
-        if (changed) { Changed(); }
+        if (changed || ObserveRack()) { Changed(); }
     }
 
-    /// <summary>Selects the rack slot the machine loads into. Authority only; clients ask through the network.</summary>
-    private bool TrySetTargetSlot(int index)
+    // A player may inspect any slot. Detect changes across the rack without copying its round stacks.
+    private bool ObserveRack()
     {
-        if (!IsAuthority || TargetSlotCount <= 0) { return false; }
-        index = Math.Clamp(index, 0, TargetSlotCount - 1);
-        if (index == targetSlot) { return true; }
-        targetSlot = index;
-        Changed();
-        return true;
+        int index = 0;
+        bool changed = false;
+        if (targetContainer?.Inventory is { } rack)
+        {
+            foreach (var entry in rack.AllItems)
+            {
+                if (entry.GetComponent<VirtualizedMagazine>() is not { } mag) { continue; }
+                var state = (entry.ID, mag.RoundsVersion);
+                if (index == observedRack.Count) { observedRack.Add(state); changed = true; }
+                else if (observedRack[index] != state) { observedRack[index] = state; changed = true; }
+                index++;
+            }
+        }
+        if (index < observedRack.Count)
+        {
+            observedRack.RemoveRange(index, observedRack.Count - index);
+            changed = true;
+        }
+        return changed;
     }
 
     /// <summary>The freshly loaded magazine is moved to the output container so the player can take it out.</summary>
@@ -246,42 +250,73 @@ public sealed partial class AmmoLoader : ItemComponent, IServerSerializable, ICl
         inventory.TryPutItem(item, user: null, createNetworkEvent: true);
     }
 
-    private bool TryLoad(IReadOnlyList<AmmoRun> plan, ushort targetId)
+    private readonly record struct RackResult(int Completed, int Skipped, int Rounds, int Retained);
+
+    private IEnumerable<VirtualizedMagazine> RackMagazines() =>
+        targetContainer?.Inventory?.AllItems.Where(i => !i.Removed && !i.IsInRemoveQueue)
+            .Select(i => i.GetComponent<VirtualizedMagazine>()).OfType<VirtualizedMagazine>().Distinct() ?? [];
+
+    // Preview demand before spending anything. A shared pool is priced once across all eligible slots.
+    private (int Eligible, int Rounds, Dictionary<string, int> Demand) RackDemand(
+        IReadOnlyList<AmmoRun> start, IReadOnlyList<AmmoRun> main, IReadOnlyList<AmmoRun> end, bool repeat)
     {
-        var magazine = Target;
-        if (!IsAuthority || !Ready || magazine == null || magazine.Item.ID != targetId || magazine.LoadedCount >= magazine.MaxSize ||
-            !AmmoPlan.IsValid(plan, AmmoPlan.MaxRounds))
-        {
-            return false;
-        }
-        // The plan is top-first: the sequence list reads top to bottom as the firing order. `LoadAmmoArray` pushes in
-        // list order (first entry becomes the stack bottom), so `toLoad` is reversed below. Existing rounds stay
-        // underneath, so the plan's top row ends up on the stack top. Only the plan's tail fits when the magazine is
-        // partly full, so the head of the plan stays in stock (unchanged).
-        int planned = plan.Sum(r => r.Count);
-        int countToLoad = Math.Min(planned, magazine.MaxSize - magazine.LoadedCount);
-        int skip = planned - countToLoad;
-        // Single pass over the groups: expanding the whole plan first allocated a 4096-entry array plus a TakeLast
-        // buffer on every load, which is what made loading a fully stocked machine stutter.
+        int count = 0, rounds = 0;
         var demand = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var toLoad = new List<Identifier>(countToLoad);
-        foreach (var run in plan)
+        foreach (var magazine in RackMagazines())
         {
-            int skipped = Math.Min(skip, run.Count);
-            skip -= skipped;
-            int count = run.Count - skipped;
-            if (count == 0) { continue; }
-            if (!IsCompatible(magazine, run.Id)) { return false; }
-            demand[run.Id] = demand.GetValueOrDefault(run.Id) + count;
-            var id = run.Id.ToIdentifier();
-            for (int i = 0; i < count; i++) { toLoad.Add(id); }
+            var fitting = AmmoPlan.Fit(start, main, end, repeat, magazine.MaxSize - magazine.LoadedCount);
+            if (fitting.Length == 0) { continue; }
+            var needed = AmmoStock.Count(fitting);
+            if (needed.Keys.Any(id => !IsCompatible(magazine, id))) { continue; }
+            count++;
+            rounds += fitting.Length;
+            foreach (var pair in needed) { demand[pair.Key] = demand.GetValueOrDefault(pair.Key) + pair.Value; }
         }
-        if (RefreshSupplies()) { Changed(); }
+        return (count, rounds, demand);
+    }
+
+    // Selection is local to each client. Resolve a single request against this rack's current contents,
+    // and snapshot a batch before successful moves can change the inventory being enumerated.
+    private RackResult ProcessRack(bool unload, bool all, ushort targetId, AmmoRun[] start, AmmoRun[] main,
+        AmmoRun[] end, bool repeat)
+    {
+        if (!IsAuthority || !Ready || (!unload && !AmmoPlan.ValidSections(start, main, end))) { return default; }
+        var rack = targetContainer!.Inventory;
+        var targets = RackMagazines().Where(m => all || m.Item.ID == targetId).ToArray();
+        int completed = 0, rounds = 0, retained = 0;
+        bool changed = RefreshSupplies();
+        foreach (var magazine in targets)
+        {
+            if (!Ready || magazine.Item.ParentInventory != rack || magazine.Item.Removed || magazine.Item.IsInRemoveQueue) { continue; }
+            int before = magazine.LoadedCount;
+            if (unload)
+            {
+                if (before == 0 || !CommitUnload(magazine)) { continue; }
+            }
+            else
+            {
+                var fitting = AmmoPlan.Fit(start, main, end, repeat, magazine.MaxSize - before);
+                if (fitting.Length == 0 || !CommitLoad(magazine, fitting)) { continue; }
+                TryMoveLoadedMagazineToOutput(magazine);
+                if (magazine.Item.ParentInventory == rack) { retained++; }
+            }
+            completed++;
+            rounds += Math.Abs(magazine.LoadedCount - before);
+            if (UseSupplyStorage) { RefreshSupplies(); }
+        }
+        if (changed || completed > 0) { Changed(); }
+        return new(completed, targets.Length - completed, rounds, retained);
+    }
+
+    private bool CommitLoad(VirtualizedMagazine magazine, string[] fitting)
+    {
+        var demand = AmmoStock.Count(fitting);
+        if (demand.Keys.Any(id => !IsCompatible(magazine, id))) { return false; }
         var quote = QuoteSupply(demand);
         if (!TryPrepareSupplyDebit(quote, out var debits)) { return false; }
         var original = magazine.LoadedAmmoIdentifiersArray;
-        // Bottom-first for the push: the last entry pushed is `toLoad[0]`, the plan's top row, which then fires first.
-        toLoad.Reverse();
+        var toLoad = new List<Identifier>(fitting.Length);
+        for (int i = fitting.Length - 1; i >= 0; i--) { toLoad.Add(fitting[i].ToIdentifier()); }
         try { magazine.LoadAmmoArray(ref toLoad); }
         catch (Exception e)
         {
@@ -299,17 +334,11 @@ public sealed partial class AmmoLoader : ItemComponent, IServerSerializable, ICl
             RestoreMagazine(magazine, original);
             return false;
         }
-        RefreshSupplies();
-        TryMoveLoadedMagazineToOutput(magazine);
-        Changed();
         return true;
     }
 
-    private bool TryUnload(ushort targetId)
+    private bool CommitUnload(VirtualizedMagazine magazine)
     {
-        var magazine = Target;
-        if (!IsAuthority || !Ready || magazine == null || magazine.Item.ID != targetId || magazine.LoadedCount == 0) { return false; }
-        if (RefreshSupplies()) { Changed(); }
         var returned = AmmoStock.Count(magazine.LoadedAmmoIdentifiers.Select(id => id.Value));
         if (!TryPrepareReturn(returned, out var stored, out var credits)) { return false; }
         var original = magazine.LoadedAmmoIdentifiersArray;
@@ -326,8 +355,6 @@ public sealed partial class AmmoLoader : ItemComponent, IServerSerializable, ICl
             return false;
         }
         Stock.TryAdd(stored);
-        RefreshSupplies();
-        Changed();
         return true;
     }
 
@@ -344,11 +371,7 @@ public sealed partial class AmmoLoader : ItemComponent, IServerSerializable, ICl
     private void Changed()
     {
         revision++;
-        var target = Target;
-        observedTarget = target?.Item.ID ?? 0;
-        // A version counter, not a copy of the round list: the old code allocated and compared the whole 4096-round
-        // stack on every change.
-        observedRoundsVersion = target?.RoundsVersion ?? 0;
+        ObserveRack();
         PublishState();
     }
 
@@ -387,11 +410,76 @@ public sealed partial class AmmoLoader : ItemComponent, IServerSerializable, ICl
         }
     }
 
-    private enum Command : byte { Refresh, Load, Unload, Withdraw, SavePreset, DeletePreset, MovePreset, SelectSlot }
-    /// <summary>`Start`/`End` carry the MagazinePrefab sections of a preset save; other commands leave them empty.</summary>
+    // Value 7 was the shared slot selector. Never reinterpret a previous client's selection as a batch.
+    private enum Command : byte { Refresh, Load, Unload, Withdraw, SavePreset, DeletePreset, MovePreset, LoadAll = 8, UnloadAll }
+    /// <summary>Load and save requests carry the authored sections. Index is the repeat flag for these commands.</summary>
     private sealed record Request(Command Command, uint Revision, ushort Target, AmmoRun[] Plan, string Name = "",
         int Index = 0, AmmoRun[]? Start = null, AmmoRun[]? End = null) : IEventData;
-    private sealed record PresetSnapshot(string Name, AmmoRun[] Start, AmmoRun[] Main, AmmoRun[] End);
+
+    private RackResult ApplyRackRequest(Request request)
+    {
+        if (request.Revision != revision || request.Index is not (0 or 1) ||
+            request.Command is not (Command.Load or Command.LoadAll or Command.Unload or Command.UnloadAll)) { return default; }
+        return ProcessRack(request.Command is Command.Unload or Command.UnloadAll,
+            request.Command is Command.LoadAll or Command.UnloadAll, request.Target,
+            request.Start ?? [], request.Plan, request.End ?? [], request.Index == 1);
+    }
+
+    private static void WriteRequest(IWriteMessage msg, Request request)
+    {
+        msg.WriteByte((byte)request.Command);
+        msg.WriteUInt32(request.Revision);
+        msg.WriteUInt16(request.Target);
+        // Send the authored sections, never a fully expanded repetition.
+        WriteRuns(msg, request.Start ?? []);
+        WriteRuns(msg, request.Plan);
+        WriteRuns(msg, request.End ?? []);
+        msg.WriteString(request.Name ?? "");
+        msg.WriteInt32(request.Index);
+
+        static void WriteRuns(IWriteMessage msg, AmmoRun[] runs)
+        {
+            msg.WriteByte((byte)Math.Min(runs.Length, AmmoPlan.MaxGroups));
+            foreach (var run in runs.Take(AmmoPlan.MaxGroups))
+            {
+                msg.WriteUInt32(ItemPrefab.FindByIdentifier(run.Id.ToIdentifier())?.UintIdentifier ?? 0);
+                msg.WriteUInt16((ushort)run.Count);
+            }
+        }
+    }
+
+    private static Request? ReadRequest(IReadMessage msg)
+    {
+        var command = (Command)msg.ReadByte();
+        uint expectedRevision = msg.ReadUInt32();
+        ushort targetId = msg.ReadUInt16();
+        bool valid = true;
+        // Load and save requests carry the compact authored sections.
+        var start = ReadRuns(msg, ref valid);
+        var plan = ReadRuns(msg, ref valid);
+        var end = ReadRuns(msg, ref valid);
+        string name = msg.ReadString();
+        int index = msg.ReadInt32();
+
+        return valid ? new Request(command, expectedRevision, targetId, plan, name, index, start, end) : null;
+
+        static AmmoRun[] ReadRuns(IReadMessage msg, ref bool valid)
+        {
+            int count = msg.ReadByte();
+            var runs = new List<AmmoRun>(count);
+            if (count > AmmoPlan.MaxGroups) { valid = false; }
+            for (int i = 0; i < count; i++)
+            {
+                uint prefabId = msg.ReadUInt32();
+                int amount = msg.ReadUInt16();
+                if (ItemPrefab.Prefabs.Find(p => p.UintIdentifier == prefabId) is { } prefab) { runs.Add(new(prefab.Identifier.Value, amount)); }
+                else { valid = false; }
+            }
+            return runs.ToArray();
+        }
+    }
+
+    private sealed record PresetSnapshot(string Name, AmmoRun[] Start, AmmoRun[] Main, AmmoRun[] End, bool AutoRepeat);
     /// <summary>Presets travel on their own event so stock updates never re-sync the arrangement list.</summary>
     private sealed record PresetListSnapshot(uint Revision, PresetSnapshot[] Presets) : IEventData;
 
@@ -404,7 +492,9 @@ public sealed partial class AmmoLoader : ItemComponent, IServerSerializable, ICl
         if (!IsAuthority) { return false; }
         bool applied = command switch
         {
-            Command.SavePreset => MagazinePresetLibrary.Create(name, start ?? [], plan, end ?? []) != null,
+            // SavePreset uses the existing command argument for the repeat flag.
+            Command.SavePreset => index is 0 or 1 && (start ?? []).Concat(plan).Concat(end ?? []).All(r => IsProjectile(r.Id))
+                && MagazinePresetLibrary.Create(name, start ?? [], plan, end ?? [], index == 1) != null,
             Command.DeletePreset => MagazinePresetLibrary.Find(name) is { } removed && MagazinePresetLibrary.Remove(removed),
             Command.MovePreset => MagazinePresetLibrary.Find(name) is { } moved && MagazinePresetLibrary.Move(moved, index),
             _ => false

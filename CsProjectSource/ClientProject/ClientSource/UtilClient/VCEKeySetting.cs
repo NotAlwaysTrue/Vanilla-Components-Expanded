@@ -10,6 +10,7 @@ namespace VanillaComponentsExpanded
         public VCEKeySetting(Identifier identifier, string defaultValue, LocalizedString label) : base(identifier, defaultValue)
         {
             Label = label;
+            keyvalue = TryParseKey(defaultValue, out var binding) ? binding : new KeyOrMouse(Keys.None);
             SyncMode = SettingSyncMode.NoSync;
         }
         public LocalizedString Label { get; set; }
@@ -74,23 +75,23 @@ namespace VanillaComponentsExpanded
         private static bool TryParseKey(string raw, out KeyOrMouse res)
         {
 
-            if (Enum.TryParse<Keys>(raw, true, out var key))
+            if (Enum.TryParse<Keys>(raw, true, out var key) && Enum.IsDefined(key))
             {
                 res = new KeyOrMouse(key);
                 return true;
             }
-            else if (Enum.TryParse<MouseButton>(raw, true, out var mouse))
+            else if (Enum.TryParse<MouseButton>(raw, true, out var mouse) && Enum.IsDefined(mouse))
             {
                 res = new KeyOrMouse(mouse);
                 return true;
             }
-            res = null;
+            res = new KeyOrMouse(Keys.None);
             return false;
         }
 
-        private static GUICustomComponent InputListener;
+        private static GUICustomComponent? InputListener;
 
-        private GUIButton settingsbutton;
+        private GUIButton? settingsbutton;
 
         public override void CreateUI()
         {
@@ -118,6 +119,7 @@ namespace VanillaComponentsExpanded
                     return true;
                 }
             };
+            inputButton.ToolTip = ToolTip;
             inputButton.OutlineColor = Color.PeachPuff;
             inputButton.TextColor = Color.White;
 

@@ -71,9 +71,7 @@ multiple hitscan rays still uses one round. `TriggerOnUseOnContainer` controls t
 
 ```xml
 <Item identifier="sample_backpack_gun" ...>
-  <RangedWeapon reload="0.25" ProjectileCount="1" />
-
-  <BackpackFedWeapon
+  <BackpackFedWeapon reload="0.25" ProjectileCount="1"
       switchableFiremodes="Semi,Burst"
       shotsPerBurst="4"
       burstReload="0.1"

@@ -84,31 +84,66 @@
       </StatusEffect>
     </VirtualizedProjectile>
   </Item>
-  <Item identifier="wip_vceammoloader" name="" category="Machine" tags="vceammoloader,donttakeitems,dontsellitems" scale="0.5">
-    <Sprite texture="Content/Items/Fabricators/FabricatorsAndDeconstructors.png" sourcerect="0,624,336,400" depth="0.8" />
+  <Item identifier="wip_vceammoloader" name="" category="Machine" tags="vceammoloader,mediumitem,donttakeitems,dontsellitems" scale="0.5" impactsoundtag="impact_metal_heavy">
+    <Price baseprice="300" minavailable="1" maxavailable="1">
+      <Price storeidentifier="merchantoutpost" />
+      <Price storeidentifier="merchantcity" />
+      <Price storeidentifier="merchantresearch" />
+      <Price storeidentifier="merchantmilitary" />
+      <Price storeidentifier="merchantmine" />
+      <Price storeidentifier="merchantengineering" multiplier="0.9" />
+    </Price>
+    <Fabricate suitablefabricators="fabricator" requiredtime="30">
+      <RequiredSkill identifier="mechanical" level="20" />
+      <RequiredItem identifier="steel" amount="3" />
+      <RequiredItem identifier="plastic" />
+      <RequiredItem identifier="fpgacircuit" />
+    </Fabricate>
+    <InventoryIcon texture="%ModDir%/XML/ammoloader.png" sourcerect="24,28,216,270" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/XML/ammoloader.png" sourcerect="24,28,216,270" depth="0.8" origin="0.5,0.5" />
+    <Body width="202" height="268" density="12" />
     <AmmoLoader inputcontainerindex="0" outputcontainerindex="1" targetcontainerindex="2" canbeselected="true" msg="ItemMsgInteractSelect">
       <GuiFrame relativesize="0.6,0.62" minsize="700,470" anchor="Center" style="ItemUI" />
     </AmmoLoader>
     <ItemContainer capacity="1" slotsperrow="1" maxstacksize="1" canbeselected="true" hideitems="true" allowuioverlap="true" uilabel="">
       <Containable items="VCE_VirtualizedAmmoStorage" />
+      <SlotIcon slotindex="0" texture="Content/Map/LabelIcons.png" sourcerect="676,388,80,70" origin="0.5,0.5" />
     </ItemContainer>
     <ItemContainer capacity="1" slotsperrow="1" maxstacksize="1" canbeselected="true" hideitems="true" allowuioverlap="true" uilabel="">
       <Containable items="VCE_VirtualizedAmmoStorage,VCE_VirtualizedMagazine" />
     </ItemContainer>
     <ItemContainer capacity="4" slotsperrow="1" maxstacksize="64" canbeselected="true" hideitems="true" allowuioverlap="true" uilabel="">
       <Containable items="VCE_VirtualizedMagazine" />
+      <SlotIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="960,960,64,64" origin="0.5,0.5" />
     </ItemContainer>
+    <Holdable pickkey="Use" slots="RightHand+LeftHand" msg="ItemMsgDetachWrench" msgwhendropped="ItemMsgPickupSelect" pickingtime="5" holdpos="0,-60" handle1="-30,20" handle2="30,20"
+              attachable="true" attachedbydefault="true" aimable="true" attachestofloor="true" allowattachinsidedoors="false" disallowattachingovertags="vceammoloader,container,planter">
+      <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
+    </Holdable>
   </Item>
-  <Item name="" identifier="wip_vceportableammoloader" maxstacksize="8" maxstacksizecharacterinventory="2" scale="0.5" category="Weapon" tags="smallitem" impactsoundtag="impact_metal_light">
-    <PreferredContainer primary="assaultrifle" minamount="1" maxamount="1" spawnprobability="1" />
+  <Item name="" identifier="wip_vceportableammoloader" maxstacksize="8" maxstacksizecharacterinventory="2" scale="0.2" category="Weapon" tags="smallitem" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light">
+    <Price baseprice="100" minavailable="2" maxavailable="4">
+      <Price storeidentifier="merchantoutpost" />
+      <Price storeidentifier="merchantcity" />
+      <Price storeidentifier="merchantresearch" />
+      <Price storeidentifier="merchantmilitary" />
+      <Price storeidentifier="merchantmine" />
+      <Price storeidentifier="merchantarmory" multiplier="0.9" />
+    </Price>
+    <Fabricate suitablefabricators="fabricator" requiredtime="10">
+      <RequiredSkill identifier="mechanical" level="10" />
+      <RequiredItem identifier="steel" />
+      <RequiredItem identifier="plastic" />
+    </Fabricate>
     <PreferredContainer primary="armcab" secondary="secarmcab" />
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="960,960,64,64" />
-    <Sprite texture="Content/Items/Weapons/weapons_new.png" depth="0.54" sourcerect="146,157,21,44" origin="0.5,0.5" />
-    <Body width="28" height="40" density="25" />
+    <InventoryIcon texture="%ModDir%/XML/portableammoloader.png" sourcerect="19,10,60,174" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/XML/portableammoloader.png" depth="0.54" sourcerect="19,10,60,174" origin="0.5,0.5" />
+    <Body width="52" height="168" density="25" />
     <VirtualizedMagazineLoader />
     <ItemContainer capacity="1" hideitems="true" ContainedStateIndicatorSlot="1">
       <Containable items="VCE_VirtualizedAmmoStorage" />
-      <SlotIcon slotindex="1" texture="Content/UI/StatusMonitorUI.png" sourcerect="128,448,64,64" origin="0.5,0.5" />
+      <SlotIcon slotindex="0" texture="Content/Map/LabelIcons.png" sourcerect="676,388,80,70" origin="0.5,0.5" />
+      <SlotIcon slotindex="1" texture="Content/Items/InventoryIconAtlas.png" sourcerect="960,960,64,64" origin="0.5,0.5" />
       <SubContainer capacity="1" maxstacksize="1">
         <Containable items="VCE_VirtualizedMagazine" />
       </SubContainer>
@@ -122,7 +157,7 @@
         </StatusEffect>
       </Button>
     </CustomInterface>
-    <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="0,0" msg="ItemMsgPickUpSelect" />
+    <Holdable canBeCombined="true" slots="Any,RightHand,LeftHand" handle1="10,-37" msg="ItemMsgPickUpSelect" />
   </Item>
 
   <Item name="" identifier="vcefcs" tags="command,vcefcs,donttakeitems,dontsellitems" linkable="true" allowedlinks="statusmonitor,item" scale="0.5" category="Machine,Electrical" damagedbyexplosions="true" explosiondamagemultiplier="0.2" GrabWhenSelected="true">
