@@ -111,6 +111,16 @@
     </AirburstProjectile>
     <Upgrade gameversion="0.10.0.0" scale="0.5" />
   </Item>
+  <Item identifier="vcenightvisionhelmet" name="VCE Night Vision Test Helmet" category="Equipment" tags="smallitem,helmet" scale="0.325">
+    <Sprite texture="Content/Items/Jobgear/headgears.png" sourcerect="7,215,85,68" depth="0.6" />
+    <Body radius="30" density="25" />
+    <Wearable slots="Any,Head" msg="ItemMsgPickUpSelect">
+      <sprite texture="Content/Items/Jobgear/headgears.png" limb="Head" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.65" sourcerect="7,215,85,68" origin="0.5,0.7" />
+    </Wearable>
+    <ItemContainer capacity="1" maxstacksize="1" hideitems="true">
+      <Containable items="vcenightvisiontest,vcenightvisionedge" />
+    </ItemContainer>
+  </Item>
   <Item identifier="vcenightvisiontest" name="" category="Equipment" tags="smallitem" scale="0.5">
     <InventoryIcon texture="Content/Items/JobGear/TalentGear.png" sourcerect="0,224,63,31" />
     <Sprite texture="Content/Items/JobGear/TalentGear.png" sourcerect="0,224,63,31" depth="0.55" />

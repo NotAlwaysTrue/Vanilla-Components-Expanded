@@ -106,6 +106,9 @@ public sealed partial class NightVision
         return selected;
     }
 
+    private static bool IsUsable(Item item) =>
+        item is { Condition: > 0, Removed: false, IsDisabled: false, IsInRemoveQueue: false };
+
     private static NightVision? FindEquippedDevice(Character user, bool checkRequiredItems = true)
     {
         if (user.Inventory is not { } inventory) return null;
@@ -114,7 +117,7 @@ public sealed partial class NightVision
         for (int i = 0; i < inventory.Capacity; i++)
         {
             if (inventory.SlotTypes[i] == InvSlotType.Any ||
-                inventory.GetItemAt(i) is not { Condition: > 0, Removed: false, IsDisabled: false, IsInRemoveQueue: false } item) continue;
+                inventory.GetItemAt(i) is not { } item || !IsUsable(item)) continue;
 
             foreach (var component in item.Components)
             {
@@ -125,7 +128,35 @@ public sealed partial class NightVision
                 selected = device;
             }
         }
-        return selected;
+        return selected ?? FindMountedDevice(user, inventory, checkRequiredItems);
+    }
+
+    private static NightVision? FindMountedDevice(Character user, CharacterInventory inventory, bool checkRequiredItems)
+    {
+        // Only inspect the immediate contents of worn gear. Bags and held containers are storage.
+        for (int i = 0; i < inventory.Capacity; i++)
+        {
+            if (inventory.SlotTypes[i] is not (InvSlotType.Head or InvSlotType.Headset or
+                InvSlotType.InnerClothes or InvSlotType.OuterClothes)) continue;
+            if (inventory.GetItemAt(i) is not { } host || !IsUsable(host) || host.OwnInventories.IsDefaultOrEmpty) continue;
+
+            foreach (var container in host.OwnInventories)
+            {
+                if (container.IsEmpty()) continue;
+                foreach (var child in container.AllItems)
+                {
+                    if (!IsUsable(child)) continue;
+                    foreach (var component in child.Components)
+                    {
+                        if (component is not NightVision device) continue;
+                        // Mounted devices don't receive Equip. Only require activation for explicit XML conditions.
+                        if (device.IsActiveConditionals is { Count: > 0 } && !device.IsActive) continue;
+                        if (!checkRequiredItems || device.MeetsItemRequirements(user, addMessage: false)) return device;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     private bool MeetsItemRequirements(Character user, bool addMessage)

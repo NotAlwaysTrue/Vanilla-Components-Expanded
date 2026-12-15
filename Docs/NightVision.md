@@ -1,7 +1,7 @@
 # NightVision
 
 - Type: `VCE_NightVision.NightVision : ItemComponent` with client-side rendering
-- XML element: `<NightVision>` directly inside an equippable `<Item>` or an `<Affliction>` definition
+- XML element: `<NightVision>` directly inside a device `<Item>` or an `<Affliction>` definition
 - Sources: [NightVision.cs](../CsProjectSource/SharedProject/SharedSource/NightVision/NightVision.cs), [client rendering](../CsProjectSource/ClientProject/ClientSource/NightVision), [NightVision.fx](../CsProjectSource/Shaders/NightVision.fx)
 - Settings: `vce.nightvision.toggle` (default `K`), `vce.nightvision.samplepoint` (default `Cursor`), `vce.nightvision.targetbrightness` (default `-1`) and `vce.nightvision.ambient` (default `true`)
 
@@ -50,8 +50,14 @@ Add `<Thermal />` inside `<NightVision>` to enable thermal rendering with the de
 - **Thermal overlay.** `Edge` draws a colored outline with a bright inner halo and a fainter outer halo. `Full` fills the silhouettes of targets and their worn equipment. The device refreshes the target list and mask at the configured rate. A cached mask follows camera movement between captures.
 - **Silhouettes.** The mask uses the native wearable layers and interpolated limb poses. Limbs retain their thermal coverage when the normal character draw hides them through a limb setting or worn item. The mask runs at half the scene dimensions with a maximum width or height of 1920 pixels.
 - **Eligibility.** Normal selection skips the wearer, disabled or removed characters, and characters marked thermally hidden or undetectable. `ForceDraw` bypasses these visibility rules, the distance and viewport filters, and the target count limit. It always excludes dead and removed characters. Thermal targets are selected without a per-target line-of-sight check.
-- **Priority.** The most recently equipped usable device takes priority. If none is available, the active night vision affliction with the highest current strength supplies the settings. Only one filter renders at a time. Removing a source immediately restores the next eligible one.
+- **Priority.** The most recently equipped usable device takes priority. Next comes the first usable device inside worn gear, in character slot, container and item order. The strongest active night vision affliction supplies the fallback settings. Only one filter renders at a time.
 - **Required items.** On equipment, add `<RequiredItem>` directly under `<NightVision>` to gate activation and rendering. The component checks non-optional requirements using the game's related-item rules. If a requirement stops matching, the device stops rendering. It can resume when the requirement is met again and the switch is still on. A failed attempt to switch on displays the requirement's `Msg` if configured.
+
+## Devices inside worn gear
+
+A device can provide night vision and thermal imaging from a slot inside a worn helmet, headset, inner garment or outer suit (`Head`, `Headset`, `InnerClothes`, `OuterClothes`). The game checks each container on the worn item, including stacks. It skips backpacks (`Bag`), ordinary inventory slots, hand-held containers and containers inside containers.
+
+Keep `<NightVision>` on the device. The host only needs an `<ItemContainer>` that accepts it. Both items must be intact and enabled. A `Contained` battery requirement applies to the device's own inventory. Removing either item or exhausting a required battery makes the next eligible source take over without changing the selected mode.
 
 ## Affliction example
 
@@ -86,7 +92,7 @@ For brightness-only night vision with an automatic 2×–8× multiplier, use `<N
 
 Use `<RequiredItem Items="batterycell" Type="Contained" />` inside `<NightVision>` on a device with an item container to require a charged battery cell. Use `Type="Picked"` for an item in the wearer's inventory or `Type="Equipped"` for a worn or held item.
 
-The local test pack includes an example wearable. [Test item XML](../.Test/testItems.xml)
+In the [local test pack](../.Test/testItems.xml), insert `vcenightvisiontest` or `vcenightvisionedge` into `vcenightvisionhelmet`. Wear the helmet and cycle modes with the toggle key. With no other source active, moving the goggles to a backpack or removing the helmet should clear the filter.
 
 ## Notes
 
