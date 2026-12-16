@@ -244,7 +244,7 @@ namespace VCE_VirtualizedMagazine
             for (int i = 0; i < results.Count; i++)
             {
                 var h = results[i];
-                Vector2 hitWorldPos = ConvertUnits.ToDisplayUnits(h.Point) + (h.Submarine?.Position ?? Vector2.Zero);
+                Vector2 hitWorldPos = VCE_VoidShield.Projectile_DoHitscan_Patch.WorldPoint(h);
                 if (VCE_VoidShield.Projectile_DoHitscan_Patch.Intercept(this, h)) { return hitWorldPos; }
                 if (HandleProjectileCollision(h.Fixture, hitWorldPos, round))
                 {

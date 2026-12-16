@@ -1,5 +1,6 @@
 using Barotrauma.Items.Components;
 using FarseerPhysics;
+using FarseerPhysics.Collision;
 using FarseerPhysics.Dynamics;
 
 namespace VCE_VoidShield
@@ -7,6 +8,62 @@ namespace VCE_VoidShield
     public partial class VoidShield : ItemComponent
     {
         private PhysicsBody? collider;
+        private static readonly HashSet<VoidShield> activeShields = [];
+        private bool applyingEffects;
+        internal static bool AnyActive => activeShields.Count != 0;
+
+        private bool CanIntercept => ShieldActive && !Item.Removed && !Item.IsInRemoveQueue && collider is { Enabled: true };
+
+        internal bool ContainsWorldPoint(Vector2 point)
+        {
+            if (collider == null) { return false; }
+            var local = ConvertUnits.ToSimUnits(point - (collider.Submarine?.Position ?? Vector2.Zero));
+            // Include the boundary despite display-to-simulation rounding.
+            local = Vector2.Lerp(local, collider.SimPosition, 0.00001f);
+            return collider.FarseerBody.FixtureList[0].TestPoint(ref local);
+        }
+
+        internal static List<VoidShield>? Containing(Vector2 point)
+        {
+            List<VoidShield>? result = null;
+            foreach (var shield in activeShields)
+            {
+                if (shield.CanIntercept && shield.ContainsWorldPoint(point)) { (result ??= []).Add(shield); }
+            }
+            return result;
+        }
+
+        // Use the same Farseer shape and entry surface as hitscan, including rotated slots.
+        // Each submarine's physics space has its own origin.
+        internal static VoidShield? FindFirst(Vector2 fromWorld, Vector2 toWorld, List<VoidShield>? exclude = null)
+        {
+            if (!AnyActive || fromWorld == toWorld) { return null; }
+            VoidShield? first = null;
+            var ray = new RayCastInput { MaxFraction = 1f };
+            foreach (var shield in activeShields)
+            {
+                if (!shield.CanIntercept || exclude?.Contains(shield) == true) { continue; }
+                var body = shield.collider!;
+                Vector2 offset = body.Submarine?.Position ?? Vector2.Zero;
+                ray.Point1 = ConvertUnits.ToSimUnits(fromWorld - offset);
+                ray.Point2 = ConvertUnits.ToSimUnits(toWorld - offset);
+                var fixture = body.FarseerBody.FixtureList[0];
+                if (!fixture.RayCast(out var hit, ref ray, 0)) { continue; }
+                first = shield;
+                ray.MaxFraction = hit.Fraction;
+            }
+            return first;
+        }
+
+        internal void Intercept(Character? user)
+        {
+            // OnUse may itself cause an explosion or another hit.
+            if (applyingEffects || Item.Removed || Item.IsInRemoveQueue) { return; }
+            applyingEffects = true;
+            try { Item.ApplyStatusEffects(ActionType.OnUse, 1f, user); }
+            finally { applyingEffects = false; }
+        }
+
         public float Width { get; set; }
         public float Height { get; set; }
         public float Radius { get; set; }
@@ -91,6 +148,7 @@ namespace VCE_VoidShield
             };
             collider.FarseerBody.IgnoreGravity = true;
             collider.FarseerBody.FixedRotation = true;
+            if (ShieldActive) { activeShields.Add(this); }
             SyncCollider();
         }
 
@@ -102,7 +160,12 @@ namespace VCE_VoidShield
 
             var anchor = Anchor;
             collider.Submarine = anchor.Submarine;
-            if (collider.Enabled != ShieldActive) { collider.Enabled = ShieldActive; }
+            if (collider.Enabled != ShieldActive)
+            {
+                collider.Enabled = ShieldActive;
+                if (ShieldActive) { activeShields.Add(this); }
+                else { activeShields.Remove(this); }
+            }
             if (!ShieldActive) { return; }
 
             var pose = ShieldPose(anchor, ConvertUnits.ToDisplayUnits(anchor.SimPosition), RotationOf(anchor));
@@ -111,6 +174,7 @@ namespace VCE_VoidShield
 
         public override void RemoveComponentSpecific()
         {
+            activeShields.Remove(this);
             base.RemoveComponentSpecific();
             if (collider == null) { return; }
             collider.Remove();

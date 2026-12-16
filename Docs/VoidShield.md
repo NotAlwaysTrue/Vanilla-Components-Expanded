@@ -2,18 +2,16 @@
 
 - Type: `VCE_VoidShield.VoidShield : ItemComponent` (shared) plus a client-side drawing part
 - XML element: `<VoidShield>`
-- Sources: `SharedSource/VoidShield/VoidShield.cs`, `SharedSource/VoidShield/HarmonyPatch.cs`,
-  `ClientSource/VoidShield/VoidShield.cs`, `ClientSource/VoidShield/Patch.cs`
+- Sources: `SharedSource/VoidShield/`, `ClientSource/VoidShield/`
 
 ## Overview
 
-Creates a dedicated Farseer physics body as a shield on the item; **hitscan projectiles** that hit that body are treated
-as intercepted. The shield can be toggled at any time: when off the collider is disabled and the sprite is not drawn;
-when on it follows the item's position and rotation every frame.
+An active shield follows its item and intercepts hitscan rays, physical projectiles, thrown items, explosions
+and melee attacks. Interceptions apply the shield item's `OnUse` status effects. There is no built-in cost,
+cooldown or team filter. A shield with no valid shape or with `ShieldActive="false"` intercepts nothing.
 
-- The collider uses `Physics.CollisionProjectile` for ray queries. Its contact mask excludes physical rounds.
-- Physics: `IgnoreGravity = true`, `FixedRotation = true`; it does not push items around
-- With zero size, or with `ShieldActive = false`, it does not collide at all
+The collider uses `Physics.CollisionProjectile` for ray queries. It ignores gravity and has fixed rotation.
+Its contact mask keeps the shield from pushing other bodies.
 
 ## Properties
 
@@ -40,14 +38,35 @@ when on it follows the item's position and rotation every frame.
 
 ### Intercepting hitscan shots
 
-The transpiler on `Projectile.DoHitscan` inserts a check before every hit callback:
+Vanilla and virtualized hitscan rays stop at the first active shield encountered in the sorted hits.
+Targets before the shield keep their hits. Each intercepted ray triggers `OnUse` once, even when the
+projectile could penetrate more targets. The client ends the tracer at the shield surface.
 
-1. If the hit fixture's `UserData` is a `VoidShield`, the shield item gets `ActionType.OnUse` status effects;
-2. The ray exits the hit loop immediately, including when it could otherwise hit multiple targets.
+### Physical projectiles and throws
 
-Virtualized projectiles use the same shield check in their own hit loop.
+The shield checks the path of each airborne item's center during a physics step and the contact points
+accepted by the game. This catches a fast item crossing a thin shield within one step. A grazing edge
+alone can miss. The server or single-player game removes the intercepted item, including its contents,
+and applies `OnUse` once. No ActiveProtectionSystem item is required.
 
-So the shield only intercepts **hitscan projectiles**; physical (non-hitscan) rounds pass through it.
+### Explosions
+
+- **Outside the shield** — a blast only loses effects on targets whose path from the blast center
+  crosses the shield. Exposed targets on the near side keep their normal damage and impulse.
+- **Inside or on the boundary** — the shield triggers `OnUse` and contains the blast. Outside targets
+  receive zero damage and impulse. Inside targets keep their normal damage and impulse.
+- Each shield triggers at most once per explosion. With overlapping shields, a blast inside multiple
+  shields can reach only targets inside all of them. Each limb, item and submarine wall section is
+  checked separately. Covered limbs keep their share of the damage calculation so exposed limbs do
+  not take extra damage.
+- The checks also cover explosion-driven item fire effects and EMP. Terrain damage, ballast flora,
+  repair effects, sound and camera shake retain vanilla behavior.
+
+### Melee
+
+Handheld melee checks the path from the attacker's aim origin to each accepted contact. Blocked hits
+skip the normal impact and trigger `OnUse` once per shield per swing. Non-ranged limb attacks check
+the path from the attacker's body through the striking limb to the target and retain the attack cooldown.
 
 ### Drawing (client)
 
@@ -69,6 +88,7 @@ So the shield only intercepts **hitscan projectiles**; physical (non-hitscan) ro
 
   <VoidShield width="120" height="160" offset="0,40"
               shieldactive="true" alwaysdraw="true">
+    <StatusEffect type="OnUse" target="This" condition="-1" disabletimescaling="true" />
     <Sprite texture="%ModDir%/Textures/shield.png"
             sourcerect="0,0,128,128" origin="0.5,0.5" depth="0.6" />
   </VoidShield>
@@ -79,7 +99,6 @@ So the shield only intercepts **hitscan projectiles**; physical (non-hitscan) ro
 
 ## Notes
 
-- Only projectiles with `hitscan="true"` are intercepted; for physical rounds and throwables use
-  [ActiveProtectionSystem.md](ActiveProtectionSystem.md).
-- The collider is synced to the item every frame, so **do not** treat it as a solid wall for water or characters: it only participates in ray queries.
-- `width`/`height`/`radius`/`offset` are display units (pixels); internally they are divided by 100 into metres.
+- The example spends one condition point per `OnUse`. Set `ShieldActive` to false explicitly to switch off a depleted shield.
+- Characters and water can pass through the shield. Ordinary ray and flight checks detect entry from outside.
+- `width`/`height`/`radius`/`offset` are display units (pixels). The game divides them by 100 to convert them to metres.
