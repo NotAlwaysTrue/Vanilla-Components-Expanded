@@ -121,6 +121,21 @@ namespace VCE_APS
 
         internal static void ClearTrackedFlights() => TrackedFlights.Clear();
 
+        // VoidShield shares the launch/throw hooks. The visitor only snapshots positions;
+        // callbacks that can spawn or remove items must run after enumeration.
+        internal static void VisitAirborne(Action<Item> visit)
+        {
+            foreach (var (item, flight) in TrackedFlights)
+            {
+                if (!flight.IsAirborne || item.Removed || item.IsInRemoveQueue || item.IsContained)
+                {
+                    TrackedFlights.Remove(item);
+                    continue;
+                }
+                if (item.body is { PhysEnabled: true }) { visit(item); }
+            }
+        }
+
         public override void Update(float deltaTime, Camera cam)
         {
             base.Update(deltaTime, cam);
