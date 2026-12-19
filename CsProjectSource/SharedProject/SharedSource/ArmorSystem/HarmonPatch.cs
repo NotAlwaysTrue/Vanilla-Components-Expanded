@@ -2,6 +2,52 @@ using Barotrauma.Items.Components;
 
 namespace VCE_ArmorSystem;
 
+[HarmonyPatch(typeof(Character), nameof(Character.ApplyAttack))]
+internal static class SimplePhysicsProjectilePatch
+{
+    private static void Prefix(
+        Character __instance,
+        Vector2 worldPosition,
+        Attack attack,
+        ref Limb? targetLimb,
+        ref float penetration)
+    {
+#if CLIENT
+        if (GameMain.NetworkMember != null) { return; }
+#endif
+        // Both vanilla and virtual projectiles hit the character collider in simple physics.
+        // Only handle the projectile's own attack (e.g. exclude explosions from the same item).
+        if (targetLimb != null || penetration != 0f || !ArmorPrefab.HasPrefabs
+            || __instance.Removed || __instance.Inventory == null
+            || __instance.AnimController is not { SimplePhysicsEnabled: true } anim
+            || attack.SourceItem is not { } source
+            || source.GetComponent<Projectile>() is not { } projectile
+            || !ReferenceEquals(projectile.Attack, attack))
+        {
+            return;
+        }
+
+        // Match Character.AddDamage's nearest limb and first-on-tie rule. Its no-limb
+        // overload drops penetration, so supply the limb before ApplyAttack branches.
+        float closest = float.MaxValue;
+        foreach (var limb in anim.Limbs)
+        {
+            if (limb.Removed || limb.IsSevered) { continue; }
+            float distance = Vector2.DistanceSquared(worldPosition, limb.WorldPosition);
+            if (distance < closest)
+            {
+                targetLimb = limb;
+                closest = distance;
+            }
+        }
+        if (targetLimb == null) { return; }
+
+        // Mirror Attack.DoDamageToLimb. ApplyAttack adds talent penetration itself.
+        var weapon = source.GetComponent<RangedWeapon>() ?? projectile.Launcher?.GetComponent<RangedWeapon>();
+        penetration = attack.Penetration + (weapon?.Penetration ?? 0f);
+    }
+}
+
 [HarmonyPatch(typeof(Character), nameof(Character.DamageLimb))]
 internal static class ArmorDamagePatch
 {

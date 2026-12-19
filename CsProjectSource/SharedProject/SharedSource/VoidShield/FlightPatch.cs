@@ -10,7 +10,7 @@ namespace VCE_VoidShield;
 internal static class FlightPatch
 {
     private readonly record struct Sweep(Vector2 Start, VoidShield? Blocker = null, int PriorHits = 0);
-    private static readonly Dictionary<Item, Sweep> Sweeps = [];
+    private static readonly Dictionary<ItemComponent, Sweep> Sweeps = [];
 
     [HarmonyPatch(typeof(World), nameof(World.Step), new[] { typeof(float), typeof(SolverIterations) },
         new[] { ArgumentType.Normal, ArgumentType.Ref }), HarmonyPrefix]
@@ -20,7 +20,8 @@ internal static class FlightPatch
         Sweeps.Clear();
         if (VoidShield.AnyActive)
         {
-            ActiveProtectionSystem.VisitAirborne(static item => Sweeps[item] = new Sweep(item.WorldPosition));
+            ActiveProtectionSystem.VisitAirborne(static component =>
+                Sweeps[component] = new Sweep(component.Item.WorldPosition));
         }
     }
 
@@ -33,24 +34,24 @@ internal static class FlightPatch
     [HarmonyPatch(typeof(Projectile), nameof(Projectile.OnProjectileCollision)), HarmonyPostfix]
     private static void ProjectileContact(Projectile __instance, Contact contact, int __state, ref bool __result)
     {
-        if (__instance.impactQueue.Count > __state && Blocked(__instance.Item, contact, __state)) { __result = false; }
+        if (__instance.impactQueue.Count > __state && Blocked(__instance, contact, __state)) { __result = false; }
     }
 
     [HarmonyPatch(typeof(Throwable), nameof(Throwable.OnCollision)), HarmonyPostfix]
     private static void ThrowableContact(Throwable __instance, Contact contact, ref bool __result)
     {
-        if (__result && Blocked(__instance.Item, contact, 0)) { __result = false; }
+        if (__result && Blocked(__instance, contact, 0)) { __result = false; }
     }
 
-    private static bool Blocked(Item item, Contact contact, int priorHits)
+    private static bool Blocked(ItemComponent component, Contact contact, int priorHits)
     {
-        if (Sweeps.Count == 0 || !Sweeps.TryGetValue(item, out var sweep)) { return false; }
+        if (!Sweeps.TryGetValue(component, out var sweep)) { return false; }
         if (sweep.Blocker != null) { return true; }
         if (contact.Manifold.PointCount == 0) { return false; }
         contact.GetWorldManifold(out _, out var points);
-        var end = ConvertUnits.ToDisplayUnits(points[0]) + (item.Submarine?.Position ?? Vector2.Zero);
+        var end = ConvertUnits.ToDisplayUnits(points[0]) + (component.Item.Submarine?.Position ?? Vector2.Zero);
         if (VoidShield.FindFirst(sweep.Start, end) is not { } shield) { return false; }
-        Sweeps[item] = new Sweep(sweep.Start, shield, priorHits);
+        Sweeps[component] = new Sweep(sweep.Start, shield, priorHits);
         return true;
     }
 
@@ -59,14 +60,15 @@ internal static class FlightPatch
     private static void AfterStep(World __instance)
     {
         if (__instance != GameMain.World || Sweeps.Count == 0) { return; }
-        foreach (var (item, sweep) in Sweeps)
+        foreach (var (component, sweep) in Sweeps)
         {
+            var item = component.Item;
             if (item.Removed || item.IsInRemoveQueue || item.IsContained) { continue; }
             // Sweeping the actual displacement catches tunnelling without predicting through walls.
             var shield = sweep.Blocker ?? VoidShield.FindFirst(sweep.Start, item.WorldPosition);
             if (shield == null) { continue; }
 
-            var projectile = item.GetComponent<Projectile>();
+            var projectile = component as Projectile;
             if (projectile != null)
             {
                 // Preserve piercing contacts before the shield, discard the shielded ones.
@@ -79,7 +81,7 @@ internal static class FlightPatch
                 if (item.Removed || item.IsInRemoveQueue || projectile.removePending || projectile.IsStuckToTarget) { continue; }
             }
 
-            var user = projectile?.User ?? item.GetComponent<Throwable>()?.CurrentThrower;
+            var user = projectile?.User ?? (component as Throwable)?.CurrentThrower;
             ActiveProtectionSystem.Untrack(item);
             item.impactQueue?.Clear();
             item.body.ResetDynamics();
