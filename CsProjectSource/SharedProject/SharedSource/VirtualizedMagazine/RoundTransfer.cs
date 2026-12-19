@@ -9,12 +9,19 @@ internal sealed class RoundTransfer
     private readonly Identifier[]? donorBuffer;
     private readonly VirtualizedMagazine destination;
     private readonly Inventory? fromInventory, toInventory;
-    private readonly double secondsPerRound;
+    private readonly double interval;
+    private readonly bool loadAsBatch;
     private double elapsed;
     private uint fromVersion, toVersion;
     private int remaining;
 
-    private RoundTransfer(Item source, VirtualizedMagazine destination, int amount, double seconds)
+    internal static float ReadSeconds(ContentXElement element, string attribute, float fallback)
+    {
+        float value = element.GetAttributeFloat(attribute, fallback);
+        return float.IsFinite(value) && value > 0 ? value : fallback;
+    }
+
+    private RoundTransfer(Item source, VirtualizedMagazine destination, int amount, double seconds, bool loadAsBatch)
     {
         this.source = source;
         this.destination = destination;
@@ -26,10 +33,22 @@ internal sealed class RoundTransfer
         fromVersion = donor?.RoundsVersion ?? 0;
         toVersion = destination.RoundsVersion;
         remaining = amount;
-        secondsPerRound = seconds;
+        interval = seconds;
+        this.loadAsBatch = loadAsBatch;
     }
 
-    internal static RoundTransfer? Create(Item source, VirtualizedMagazine destination, int limit, Character? user, double baseSeconds)
+    internal static RoundTransfer? CreateManual(Item source, VirtualizedMagazine destination, Character? user)
+    {
+        float skill = user?.GetSkillLevel(Tags.WeaponsSkill) ?? 0f;
+        if (!float.IsFinite(skill) || skill < 0) { skill = 0; }
+        double seconds = destination.TransferTimePerRound / (1d + skill / 100d);
+        return Create(source, destination, destination.MaxSize, seconds, loadAsBatch: false);
+    }
+
+    internal static RoundTransfer? CreateBatch(VirtualizedAmmoStorage storage, VirtualizedMagazine destination, int limit, float loadTime)
+        => Create(storage.Item, destination, limit, loadTime, loadAsBatch: true);
+
+    private static RoundTransfer? Create(Item source, VirtualizedMagazine destination, int limit, double seconds, bool loadAsBatch)
     {
         if (source == destination.Item || Gone(source) || Gone(destination.Item)) { return null; }
         int count = Math.Min(limit, destination.MaxSize - destination.LoadedCount);
@@ -44,10 +63,7 @@ internal sealed class RoundTransfer
         }
         else { return null; }
         if (count <= 0) { return null; }
-        float skill = user?.GetSkillLevel(Tags.WeaponsSkill) ?? 0f;
-        if (!float.IsFinite(skill) || skill < 0) { skill = 0; }
-        // Each 100 points adds one base rate. Zero skill still has a finite, nonzero duration.
-        return new RoundTransfer(source, destination, count, baseSeconds / (1d + skill / 100d));
+        return new RoundTransfer(source, destination, count, seconds, loadAsBatch);
     }
 
     private static bool Gone(Item item) => item.Removed || item.IsInRemoveQueue;
@@ -62,10 +78,10 @@ internal sealed class RoundTransfer
             (donor != null && donor.RoundsVersion != fromVersion)) { return false; }
         if (!float.IsFinite(deltaTime) || deltaTime <= 0) { return true; }
         elapsed += deltaTime;
-        // Preserve fractional progress and batch completed intervals on a long frame.
-        int due = (int)Math.Min(remaining, Math.Floor((elapsed + 1e-7) / secondsPerRound));
-        if (due == 0) { return true; }
-        elapsed -= due * secondsPerRound;
+        if (elapsed + 1e-7 < interval) { return true; }
+        // A portable loader commits once. Manual transfers carry fractional progress across frames.
+        int due = loadAsBatch ? remaining : (int)Math.Min(remaining, Math.Floor((elapsed + 1e-7) / interval));
+        if (!loadAsBatch) { elapsed -= due * interval; }
         due = Math.Min(due, destination.MaxSize - destination.LoadedCount);
         if (due <= 0) { return false; }
         if (donor != null)
@@ -99,11 +115,15 @@ internal sealed class RoundTransfer
             float before = source.Condition;
             source.Condition = before - due;
             if (source.Condition != before - due) { source.Condition = before; return false; }
+#if SERVER
+            // Vanilla can suppress a one-point Condition change even when it is the last round moved.
+            if (due == 1 && GameMain.Server != null) { source.CreateStatusEvent(loadingRound: false); }
+#endif
             for (int i = 0; i < due; i++) { destination.LoadedAmmoIdentifiers.Push(package.AmmoIdentifier); }
             remaining -= due;
         }
         destination.UpdateAmmoData();
         toVersion = destination.RoundsVersion;
-        return remaining > 0 && destination.LoadedCount < destination.MaxSize;
+        return !loadAsBatch && remaining > 0 && destination.LoadedCount < destination.MaxSize;
     }
 }

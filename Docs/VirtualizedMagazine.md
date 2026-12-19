@@ -23,6 +23,7 @@ It collapses "which rounds are in this magazine" from a pile of physical rounds 
 | --- | --- | --- | --- | --- | --- | --- |
 | Ammo | `ProjectileIdentifiers` | List of identifiers | Rounds loaded at spawn | Ammo item identifiers | empty | The array order is **bottom to top**: the first element fires last |
 | Ammo | `AllowedAmmoTags` | List of identifiers | Ammo tags that may be loaded | Item tags | empty | Empty means no restriction; matching uses the **ammo prefab's Tags** |
+| Ammo | `TransferTimePerRound` | float | Base seconds per round for manual transfers into this magazine | Positive finite seconds | `1` | Applies to both magazine and ammo package donors |
 | Ammo | `UseAsAmmoStorage` | bool | Whether the internal projectile is spawned externally | `true` / `false` | `false` | Maps to `AlwaysContainedItemsSpawned`; rarely needs changing |
 | Save | `LoadedAmmoIdentifiersArray` | Identifier array | Currently loaded rounds (save data) | - | empty | Serialized **bottom-first** (the opposite of the runtime stack) |
 
@@ -63,27 +64,29 @@ example the sub-editor drag check) read `Prefab.Tags` - both sides must have the
 
 ## Combining and stacking
 
-- Dragging a compatible magazine or `VirtualizedAmmoStorage` package onto a magazine starts a timed transfer.
+- Magazines of the same prefab and quality follow vanilla stack limits. Full magazines stack with full magazines,
+  and empty magazines stack with empty magazines. Partially loaded magazines occupy separate slots, even when
+  they have the same round count. Each stacked magazine keeps its own rounds and firing order.
+- Dragging a magazine containing compatible rounds or a compatible `VirtualizedAmmoStorage` package onto an empty
+  or partially loaded magazine starts a timed transfer.
   `Combine` returns true when the drag is handled. The server or single-player game commits the first round after
   one complete interval. Compatible rounds move bottom-first, preserving the order of any remaining rounds.
-- At the start of a transfer, VCE reads the operator's Weapons skill. The interval in simulation seconds is
-  `baseSeconds / (1 + skill / 100)`. Manual transfers use a base of 1 second and the portable loader uses 0.5.
+- At the start of a manual transfer, VCE reads the receiving magazine's `TransferTimePerRound` and the operator's
+  Weapons skill. The interval in simulation seconds is `TransferTimePerRound / (1 + skill / 100)`.
   A missing operator or a negative skill uses level 0. Bonuses above 100 still apply.
 - Moving either item to a different inventory or changing a magazine's contents externally cancels the remaining
-  work. Repeated requests for the same pair do not restart the timer. Saving records only completed rounds.
+  work. Dragging the receiving magazine back onto the donor cancels the transfer and keeps all rounds already
+  moved. Drag again to start a transfer in the opposite direction. Repeating the original drag leaves the timer
+  running. Saving records only completed rounds.
   The stationary `AmmoLoader` still applies a whole request immediately.
 
-| Weapons skill | Manual seconds per round | Portable seconds per round |
+| Weapons skill | Seconds per round at `TransferTimePerRound="1"` | Seconds per round at `TransferTimePerRound="0.6"` |
 | --- | --- | --- |
-| 0 | 1.000 | 0.500 |
-| 50 | 0.667 | 0.333 |
-| 100 | 0.500 | 0.250 |
-| 150 | 0.400 | 0.200 |
+| 0 | 1.000 | 0.600 |
+| 50 | 0.667 | 0.400 |
+| 100 | 0.500 | 0.300 |
+| 150 | 0.400 | 0.240 |
 
-- Vanilla `ItemSlot.CanBePut` refuses same-slot stacking when Condition differs;
-  `VirtualizedMagazineStackPatch` in `Harmony/HarmonyPatch.cs` forces `ignoreCondition = true` for pairs of the same
-  VirtualizedMagazine prefab, so magazines with different round counts can share a slot (each remains a separate
-  magazine inside that slot).
 - Never put `canBeCombined="true"` on the `<Holdable>` of a prefab that has this component: vanilla would merge
   `Condition` on top of the round transfer.
 
@@ -104,6 +107,8 @@ example the sub-editor drag check) read `Prefab.Tags` - both sides must have the
 
 - The server sends a bottom-first snapshot on initialization and after loading or rearranging rounds.
   Pages carry up to 128 prefab IDs. The client installs the snapshot when all pages of that revision are present.
+- The client updates the magazine's `Condition` from the confirmed round count, including when a transfer
+  stops after a single round and vanilla skips the corresponding item status update.
 - Consecutive shots share a 12-byte cumulative update containing the current revision, the bitwise complement
   of the remaining count, and the revision of the last full change. A client with a confirmed revision in that
   range trims the top of its stack. It can also restore locally predicted rounds from the confirmed order.
@@ -130,10 +135,19 @@ example the sub-editor drag check) read `Prefab.Tags` - both sides must have the
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | `DefaultLoadAmount` | int | `1` | Maximum rounds per timed operation (property `PushAmount`) |
+| `LoadTime` | float | `0.5` | Fixed seconds per operation, independent of Weapons skill and batch size |
 
-Requires own container `slot 0` to be an ammo package with `<VirtualizedAmmoStorage>` and `slot 1` to be the magazine;
-the package's `Condition` decreases only as each interval completes. Changing either slot, moving the device to a
-different inventory or breaking it stops the operation. The public `LoadStatic` method uses the same timer at level 0.
+Place an ammo package with `<VirtualizedAmmoStorage>` in slot 0 and a magazine in slot 1. The portable loader
+waits for `LoadTime`, then moves the whole batch at once, limited by the requested `PushAmount`, available rounds
+and free magazine capacity. Changing either slot, moving the device to a different inventory or breaking it
+before completion cancels the operation without consuming ammunition. `LoadStatic` uses the same fixed delay.
+Both `LoadTime` and `TransferTimePerRound` fall back to their defaults for nonpositive or nonfinite values.
+
+For example, this loader takes 1.5 seconds to load up to 10 rounds in one operation.
+
+```xml
+<VirtualizedMagazineLoader DefaultLoadAmount="10" LoadTime="1.5" />
+```
 
 ### `<VirtualizedAmmoStorage>`
 
@@ -179,7 +193,7 @@ Register it from the content package with `<MagazinePrefab file="%ModDir%/.Test/
 <Item identifier="sample_magazine" health="30" maxstacksize="8"
       tags="smallitem,vcevirtualmagazine" ...>
   <Body width="28" height="40" density="25" />
-  <VirtualizedMagazine AllowedAmmoTags="sampleammo" ProjectileIdentifiers="sample_round" />
+  <VirtualizedMagazine AllowedAmmoTags="sampleammo" ProjectileIdentifiers="sample_round" TransferTimePerRound="0.6" />
   <Holdable slots="Any,RightHand,LeftHand" ... />
 </Item>
 ```

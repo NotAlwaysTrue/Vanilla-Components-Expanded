@@ -7,6 +7,9 @@ public class VirtualizedMagazineLoader : ItemComponent
     [Serialize(1, IsPropertySaveable.Yes)]
     public int PushAmount { get; set; }
 
+    /// <summary>Fixed seconds per operation, independent of batch size and Weapons skill.</summary>
+    public float LoadTime { get; }
+
     private RoundTransfer? transfer;
     private Inventory? holder;
     private bool checkSlots, activatedForTransfer;
@@ -14,6 +17,7 @@ public class VirtualizedMagazineLoader : ItemComponent
     public VirtualizedMagazineLoader(Item item, ContentXElement element) : base(item, element)
     {
         PushAmount = element.GetAttributeInt("DefaultLoadAmount", 1);
+        LoadTime = RoundTransfer.ReadSeconds(element, nameof(LoadTime), 0.5f);
     }
 
     public override bool Use(float deltaTime, Character? character = null)
@@ -21,16 +25,16 @@ public class VirtualizedMagazineLoader : ItemComponent
         if (Item.OwnInventory is not { Capacity: >= 2 } inventory ||
             inventory.GetItemAt(0)?.GetComponent<VirtualizedAmmoStorage>() is not { } storage ||
             inventory.GetItemAt(1)?.GetComponent<VirtualizedMagazine>() is not { } magazine) { return false; }
-        return Start(storage, magazine, character, requireSlots: true);
+        return Start(storage, magazine, requireSlots: true);
     }
 
     public void LoadStatic(VirtualizedAmmoStorage storage, VirtualizedMagazine magazine) =>
-        Start(storage, magazine, null, requireSlots: false);
+        Start(storage, magazine, requireSlots: false);
 
-    private bool Start(VirtualizedAmmoStorage storage, VirtualizedMagazine magazine, Character? character, bool requireSlots)
+    private bool Start(VirtualizedAmmoStorage storage, VirtualizedMagazine magazine, bool requireSlots)
     {
         if (GameMain.NetworkMember is { IsClient: true } || transfer != null || Item.Condition <= 0) { return false; }
-        var next = RoundTransfer.Create(storage.Item, magazine, PushAmount, character, baseSeconds: 0.5);
+        var next = RoundTransfer.CreateBatch(storage, magazine, PushAmount, LoadTime);
         if (next == null) { return false; }
         holder = Item.ParentInventory;
         activatedForTransfer = !IsActive;

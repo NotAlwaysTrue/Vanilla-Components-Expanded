@@ -227,6 +227,17 @@ public sealed partial class AmmoLoader
             VanillaComponentsExpanded.VCEPlugin.DebugConsole.AddWarning($"AmmoLoader supply transfer rolled back: {e.Message}");
             return false;
         }
+#if SERVER
+        // Credits and debits can be fractional. Publish the actual items after the whole change succeeds,
+        // even when vanilla's Condition threshold would leave them behind the pool snapshot.
+        if (GameMain.Server != null)
+        {
+            foreach (var change in changes)
+            {
+                if (change.Before != change.After) { change.Item.CreateStatusEvent(loadingRound: false); }
+            }
+        }
+#endif
         return true;
     }
 

@@ -209,8 +209,12 @@ namespace VCE_VirtualizedMagazine
             get; private set;
         }
 
+        /// <summary>Base seconds per round when this magazine receives a manual transfer.</summary>
+        public float TransferTimePerRound { get; }
+
         public VirtualizedMagazine(Item item, ContentXElement element) : base(item, containerContentXElement)
         {
+            TransferTimePerRound = RoundTransfer.ReadSeconds(element, nameof(TransferTimePerRound), 1f);
             var ammoarray = element.GetAttributeIdentifierArray("ProjectileIdentifiers", []).ToList();
             AllowedAmmoTags = element.GetAttributeIdentifierArray("AllowedAmmoTags", []).ToImmutableHashSet();
             AlwaysContainedItemsSpawned = element.GetAttributeBool("UseAsAmmoStorage", false);
@@ -332,6 +336,12 @@ namespace VCE_VirtualizedMagazine
             RoundsVersion++;
             SyncAmmoState(topPop);
             Item.Condition = LoadedAmmoIdentifiers.Count;
+            // Refilling an empty magazine in the editor can leave vanilla's full-condition flag stale.
+            // Inventory stacking checks that flag even when the round count already matches capacity.
+            if (!Item.IsFullCondition && Item.Condition == Item.MaxCondition)
+            {
+                Item.RecalculateConditionValues();
+            }
             var proxy = item ?? Inventory?.FindItemByIdentifier(virtprojID);
             if (proxy?.GetComponent<VirtualizedProjectile>() is not { } projectile) { return false; }
             var ammo = TopIdentifier;
@@ -448,12 +458,28 @@ namespace VCE_VirtualizedMagazine
 
         public override bool Combine(Item item, Character user)
         {
-            if (item.GetComponent<VirtualizedMagazine>() == null && item.GetComponent<VirtualizedAmmoStorage>() == null)
+            var other = item.GetComponent<VirtualizedMagazine>();
+            if (other == null && item.GetComponent<VirtualizedAmmoStorage>() == null)
             {
                 return base.Combine(item, user);
             }
+            // The original receiver owns the timer. A reverse drag only cancels that exact pair,
+            // even before the first round when the new source may still be empty.
+            if (other?.transfer?.Matches(Item, item) == true)
+            {
+                other.transfer = null;
+                return true;
+            }
+#if CLIENT
+            if (other?.pendingTransferRequest is { } request && request.SourceId == Item.ID &&
+                Timing.TotalTime < request.ExpiresAt)
+            {
+                other.pendingTransferRequest = null;
+                return true;
+            }
+#endif
             if (transfer != null) { return transfer.Matches(item, Item); }
-            var next = RoundTransfer.Create(item, this, MaxSize, user, baseSeconds: 1);
+            var next = RoundTransfer.CreateManual(item, this, user);
             if (next == null) { return false; }
             // Returning true on the client sends vanilla's Combine event. Only the authority changes inventory.
             if (GameMain.NetworkMember is not { IsClient: true })
@@ -461,6 +487,14 @@ namespace VCE_VirtualizedMagazine
                 IsActive = true;
                 transfer = next;
             }
+#if CLIENT
+            else if (other != null)
+            {
+                // Allow the reverse Combine event while waiting for the first authoritative round.
+                // Expire the hint if the server rejects the request without sending an ammo update.
+                pendingTransferRequest = (item.ID, Timing.TotalTime + TransferTimePerRound + 1);
+            }
+#endif
             return true;
         }
     }

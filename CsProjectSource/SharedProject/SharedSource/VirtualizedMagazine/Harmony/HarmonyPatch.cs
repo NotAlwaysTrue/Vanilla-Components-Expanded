@@ -5,19 +5,6 @@ using System.Reflection.Emit;
 
 namespace VCE_VirtualizedMagazine
 {
-    [HarmonyPatch(typeof(Inventory.ItemSlot), nameof(Inventory.ItemSlot.CanBePut))]
-    internal static class VirtualizedMagazineStackPatch
-    {
-        private static void Prefix(Inventory.ItemSlot __instance, Item item, ref bool ignoreCondition)
-        {
-            if (!ignoreCondition && __instance.Items.Count > 0 && item != null &&
-                __instance.Items[0].Prefab == item.Prefab && item.GetComponent<VirtualizedMagazine>() != null)
-            {
-                ignoreCondition = true;
-            }
-        }
-    }
-
     [HarmonyPatch(typeof(RangedWeapon), nameof(RangedWeapon.IsSuitableProjectile))]
     internal static class VirtualizedSourcePatch
     {
