@@ -110,7 +110,8 @@
       <SlotIcon slotindex="0" texture="Content/Map/LabelIcons.png" sourcerect="676,388,80,70" origin="0.5,0.5" />
     </ItemContainer>
     <ItemContainer capacity="1" slotsperrow="1" maxstacksize="1" canbeselected="true" hideitems="true" allowuioverlap="true" uilabel="">
-      <Containable items="VCE_VirtualizedAmmoStorage,VCE_VirtualizedMagazine" />
+      <!-- Withdrawal checks the package prefab before spawning the item. -->
+      <Containable items="VCE_VirtualizedAmmoStorage,VCE_VirtualizedMagazine,vceammopackage" />
     </ItemContainer>
     <ItemContainer capacity="4" slotsperrow="1" maxstacksize="64" canbeselected="true" hideitems="true" allowuioverlap="true" uilabel="">
       <Containable items="VCE_VirtualizedMagazine" />
@@ -139,7 +140,7 @@
     <InventoryIcon texture="%ModDir%/XML/portableammoloader.png" sourcerect="19,10,60,174" origin="0.5,0.5" />
     <Sprite texture="%ModDir%/XML/portableammoloader.png" depth="0.54" sourcerect="19,10,60,174" origin="0.5,0.5" />
     <Body width="52" height="168" density="25" />
-    <VirtualizedMagazineLoader />
+    <VirtualizedMagazineLoader LoadTime="0.5" />
     <ItemContainer capacity="1" hideitems="true" ContainedStateIndicatorSlot="1">
       <Containable items="VCE_VirtualizedAmmoStorage" />
       <SlotIcon slotindex="0" texture="Content/Map/LabelIcons.png" sourcerect="676,388,80,70" origin="0.5,0.5" />

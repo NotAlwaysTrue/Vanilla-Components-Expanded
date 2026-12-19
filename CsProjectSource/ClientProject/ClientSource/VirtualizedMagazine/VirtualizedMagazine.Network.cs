@@ -24,6 +24,7 @@ public partial class VirtualizedMagazine
     private IncomingSnapshot? incoming;
     private PopDelta? pendingDelta;
     private double? nextAmmoRequest;
+    private (ushort SourceId, double ExpiresAt)? pendingTransferRequest;
 
     public override bool ValidateEventData(NetEntityEvent.IData data) => TryExtractEventData<AmmoRequest>(data, out _);
 
@@ -34,6 +35,7 @@ public partial class VirtualizedMagazine
 
     partial void SyncAmmoState(bool topPop)
     {
+        pendingTransferRequest = null;
         if (!topPop) { localStackDirty = true; }
         if (confirmedRounds == null) { return; }
         IsActive = true;
@@ -131,6 +133,12 @@ public partial class VirtualizedMagazine
     {
         ammoRevision = revision;
         confirmedCount = count;
+        // Vanilla may skip a one-point condition change. A transfer can stop on exactly
+        // that round, so apply the confirmed count even if local prediction got it right.
+        if (Item.Condition != count)
+        {
+            Item.SetCondition(count, isNetworkEvent: true, executeEffects: false);
+        }
         if (localStackDirty || LoadedCount != count)
         {
             // Local firing can already have popped past this confirmation. Restore just the missing suffix.

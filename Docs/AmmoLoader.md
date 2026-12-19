@@ -157,8 +157,8 @@ loader.SupplyResolver = item => new AmmoSupplyDefinition(
 - The **order of appearance** of the three `<ItemContainer>` elements defines the indices; reordering them in XML
   changes the default mapping.
 - Items in the target container must be `<VirtualizedMagazine>`, otherwise the UI shows "insert a magazine".
-- The output container's `<Containable>` can use `VCE_VirtualizedAmmoStorage` (withdrawing) and `VCE_VirtualizedMagazine` (moving a
-  loaded magazine out). Check its filters if loaded magazines stay in the rack.
+- The built-in output slot accepts `VCE_VirtualizedAmmoStorage`, `VCE_VirtualizedMagazine` and `vceammopackage`.
+  Include the package tag in custom output filters so the game can accept the package prefab before spawning it.
 - Machine stock **is saved with the item**: `Save()` writes `<Stock><Ammo id="..." count="..." /></Stock>` and `Load()`
   reads it back. If the saved stock is invalid (duplicate/negative/overflow) the element is preserved verbatim and a
   console warning "stock preserved but disabled" is logged; only then must the stock be rebuilt from the input container.
