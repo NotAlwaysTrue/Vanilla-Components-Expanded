@@ -92,6 +92,11 @@ the list from bottom to top, so the package providing armor entries goes above V
 
 ### Penetration and damage carry-over
 
+When armor prefabs are registered, ordinary and virtual projectiles hitting a character's main collider
+in simple physics use the nearest intact limb. For characters with an inventory, VCE supplies that limb
+and the projectile plus weapon penetration to `Character.ApplyAttack`. The game then adds talent bonuses
+once, as it does for direct limb hits. Zero penetration still goes through the normal armor checks.
+
 1. Penetration level `penLevel = floor(penetration * 10 + 1e-5)`; if any layer has `clamppen`, clamp to `0..10`.
 2. Apply `Corrections` for the layer:
    `amount = strength * current damage multiplier * multiplier * correction.amount`, and when

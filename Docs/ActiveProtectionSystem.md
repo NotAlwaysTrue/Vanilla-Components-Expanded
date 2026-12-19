@@ -28,7 +28,7 @@ Harmony patches track physical projectiles and throwables when they launch:
 | General | `range` | float | Working distance in display units | Positive number | `100` | 100 display units = 1 metre |
 | General | `probility` | float | Interception success chance | `0`-`1` | `1` | The source really spells it `probility`; `1` means always intercept |
 | General | `maxspeed` | float | Maximum target speed (m/s) | Positive number | `50` | Must be at least `minspeed` |
-| General | `minspeed` | float | Minimum target speed (m/s) | Non-negative | `10` | Slow throwables may need a lower configured value |
+| General | `minspeed` | float | Minimum target speed (m/s) | Non-negative | `0` | Set a positive value to exclude slower targets |
 | General | `minmass` | float | Minimum target mass (kg) | Non-negative | `0` | Uses `body.Mass` |
 | General | `maxmass` | float | Maximum target mass (kg) | Positive number | `100` | `[Serialize]` declares `10000` |
 | General | `minsize` | Vector2 | Minimum target size (metres) | `x,y` | `0,0` | Compared against `body.GetSize().Length()` |
@@ -94,5 +94,7 @@ steps.
   property simply never applies.
 - `minsize` / `maxsize` are in **metres** and compare the **length** of the `Vector2` (the diagonal), not individual
   axes.
-- Only non-hitscan rounds are handled; for hitscan ammo see [VoidShield.md](VoidShield.md).
+- APS works without a [VoidShield](VoidShield.md). Both systems can intercept thrown items and physical
+  projectiles. Once either system queues an item for removal, the other skips it. A shield can catch a
+  target that crosses its surface between APS scans. Only VoidShield intercepts hitscan rays.
 - The chance roll uses `ServerAndClient` RNG. Matching results require the same seed and call order on each peer.

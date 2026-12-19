@@ -49,6 +49,8 @@ accepted by the game. This catches a fast item crossing a thin shield within one
 alone can miss. The server or single-player game removes the intercepted item, including its contents,
 and applies `OnUse` once. No ActiveProtectionSystem item is required.
 
+If an item has both `Throwable` and `Projectile`, the shield uses the component that started the flight.
+
 ### Explosions
 
 - **Outside the shield** — a blast only loses effects on targets whose path from the blast center

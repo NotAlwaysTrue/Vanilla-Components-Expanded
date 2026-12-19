@@ -8,15 +8,16 @@ namespace VCE_APS
 {
     public partial class ActiveProtectionSystem : Powered
     {
-        private const float DefaultMinSpeed = 10f;
+        private const float DefaultMinSpeed = 0f;
         private const float DefaultMaxSpeed = 50f;
         private static readonly Dictionary<Item, Flight> TrackedFlights = [];
 
         private sealed class Flight(ItemComponent component)
         {
+            public readonly ItemComponent Component = component;
             public readonly HashSet<ActiveProtectionSystem> CheckedBy = [];
 
-            public bool IsAirborne => component switch
+            public bool IsAirborne => Component switch
             {
                 Projectile projectile => projectile.IsActive && !projectile.IsStuckToTarget,
                 Throwable throwable => throwable.midAir,
@@ -121,9 +122,9 @@ namespace VCE_APS
 
         internal static void ClearTrackedFlights() => TrackedFlights.Clear();
 
-        // VoidShield shares the launch/throw hooks. The visitor only snapshots positions;
-        // callbacks that can spawn or remove items must run after enumeration.
-        internal static void VisitAirborne(Action<Item> visit)
+        // Snapshot the component that started the flight. An item can be thrown or fired.
+        // Defer effects and removal until after enumeration.
+        internal static void VisitAirborne(Action<ItemComponent> visit)
         {
             foreach (var (item, flight) in TrackedFlights)
             {
@@ -132,7 +133,7 @@ namespace VCE_APS
                     TrackedFlights.Remove(item);
                     continue;
                 }
-                if (item.body is { PhysEnabled: true }) { visit(item); }
+                if (item.body is { PhysEnabled: true }) { visit(flight.Component); }
             }
         }
 
