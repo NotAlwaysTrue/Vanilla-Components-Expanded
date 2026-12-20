@@ -72,11 +72,21 @@ public partial class VCEPlugin : IBarotraumaPlugin
     public void Dispose()
     {
 #if CLIENT
+        switchkeysetting?.DetachUI();
+        firemodekeysetting?.DetachUI();
+        nightVisionToggleSetting?.DetachUI();
+        nightVisionSamplePointSetting?.DetachUI();
         ArmorDescriptions.Restore();
 #endif
         DisposePatchHooks();
         MagazinePresetLibrary.Dispose();
         ProjectileShootDispatcher.Dispose();
+        // Native items and content elements can outlive the plugin and keep weak-table values alive.
+        ProjectilePrefab.ClearCache();
+        ShieldMeleePatch.ClearSwings();
+#if SERVER
+        AirburstNetwork.ClearPending();
+#endif
         ActiveProtectionSystem.ClearTrackedFlights();
         ElementHelper.ClearCache();
     }
@@ -96,6 +106,7 @@ public partial class VCEPlugin : IBarotraumaPlugin
     private void InitPatchHooks()
     {
         harmony.PatchAll();
+        HookService.RegisterHook<PluginRoundEndedDelegate>(ReleaseWelcomeNpc);
         HookService.RegisterHook<PluginRoundEndedDelegate>(APSHooks.OnRoundEnded);
 #if CLIENT
         HookService.RegisterHook<PluginRoundEndedDelegate>(OwnerTraceHistory.Clear);
@@ -104,9 +115,17 @@ public partial class VCEPlugin : IBarotraumaPlugin
 #endif
     }
 
+    // CrewManager normally drops the removed NPC on its next conversation update.
+    // In the lobby that update never runs, so LastDamageSource can retain a whole weapon.
+    private static void ReleaseWelcomeNpc(GameSession session)
+    {
+        if (session.CrewManager is { } crew) { crew.welcomeMessageNPC = null; }
+    }
+
     private void DisposePatchHooks()
     {
         harmony.UnpatchSelf();
+        HookService.DeregisterHook<PluginRoundEndedDelegate>(ReleaseWelcomeNpc);
         HookService.DeregisterHook<PluginRoundEndedDelegate>(APSHooks.OnRoundEnded);
 #if CLIENT
         HookService.DeregisterHook<PluginRoundEndedDelegate>(OwnerTraceHistory.Clear);

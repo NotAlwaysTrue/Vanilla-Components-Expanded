@@ -90,8 +90,26 @@ namespace VanillaComponentsExpanded
         }
 
         private static GUICustomComponent? InputListener;
+        private static CoroutineHandle? pendingListener;
 
         private GUIButton? settingsbutton;
+
+        private static void ClearListener()
+        {
+            if (InputListener == null) { return; }
+            InputListener.OnUpdate = null;
+            InputListener.RectTransform.Parent = null;
+            InputListener = null;
+        }
+
+        internal void DetachUI()
+        {
+            if (pendingListener != null) { CoroutineManager.StopCoroutines(pendingListener); }
+            pendingListener = null;
+            ClearListener();
+            if (settingsbutton != null) { settingsbutton.OnClicked = null; }
+            if (MainUI != null) { MainUI.RectTransform.Parent = null; }
+        }
 
         public override void CreateUI()
         {
@@ -107,13 +125,14 @@ namespace VanillaComponentsExpanded
                 Text = this.Value.ToString(),
                 OnClicked = (btn, obj) =>
                 {
-                    if (InputListener is not null)
+                    if (InputListener != null || pendingListener != null)
                     {
                         // Another button is active
                         return true;
                     }
-                    CoroutineManager.Invoke(() =>
+                    pendingListener = CoroutineManager.Invoke(() =>
                     {
+                        pendingListener = null;
                         CreateListener(btn);
                     }, 0f); // delay one frame for button inputs
                     return true;
@@ -124,12 +143,6 @@ namespace VanillaComponentsExpanded
             inputButton.TextColor = Color.White;
 
             settingsbutton = inputButton;
-
-            void ClearListener()
-            {
-                InputListener?.Parent.RemoveChild(InputListener);
-                InputListener = null;
-            }
 
             void CreateListener(GUIButton button)
             {

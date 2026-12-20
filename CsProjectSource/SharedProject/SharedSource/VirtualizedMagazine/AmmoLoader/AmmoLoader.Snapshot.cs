@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace VCE_VirtualizedMagazine;
 
@@ -18,6 +19,10 @@ public sealed partial class AmmoLoader
     private sealed record Snapshot(uint Revision, Dictionary<string, int> Stock, SupplyPool[]? Supplies = null,
         bool SupplyError = false);
 
+    // Keep metadata for plugin types out of the process-wide reflection cache.
+    [JsonSerializable(typeof(Snapshot))]
+    private sealed partial class SnapshotJson : JsonSerializerContext { }
+
     /// <summary>
     /// Serialises the current state. Large payloads are Brotli-compressed and Base64-encoded behind a '~' prefix:
     /// the repeated key/field names dominate a stock snapshot, so compression removes most of the bytes. Compression
@@ -26,7 +31,7 @@ public sealed partial class AmmoLoader
     private string EncodeSnapshot()
     {
         var snapshot = new Snapshot(revision, new Dictionary<string, int>(Stock.Counts), supplies, supplyError);
-        byte[] json = JsonSerializer.SerializeToUtf8Bytes(snapshot);
+        byte[] json = JsonSerializer.SerializeToUtf8Bytes(snapshot, SnapshotJson.Default.Snapshot);
         if (json.Length is > SnapshotPageSize and <= MaxSnapshotBytes)
         {
             // Use a fast quality setting and only compress if Base64 still reduces the payload.
@@ -46,14 +51,14 @@ public sealed partial class AmmoLoader
     {
         try
         {
-            if (!data.StartsWith('~')) { return JsonSerializer.Deserialize<Snapshot>(data); }
+            if (!data.StartsWith('~')) { return JsonSerializer.Deserialize(data, SnapshotJson.Default.Snapshot); }
             byte[] compressed = Convert.FromBase64String(data[1..]);
             if (compressed.Length <= sizeof(int)) { return null; }
             int length = BinaryPrimitives.ReadInt32LittleEndian(compressed);
             if (length is < 1 or > MaxSnapshotBytes) { return null; }
             var json = new byte[length];
             return BrotliDecoder.TryDecompress(compressed.AsSpan(sizeof(int)), json, out int written) && written == length
-                ? JsonSerializer.Deserialize<Snapshot>(json)
+                ? JsonSerializer.Deserialize(json, SnapshotJson.Default.Snapshot)
                 : null;
         }
         catch (Exception e) when (e is FormatException or JsonException) { return null; }
