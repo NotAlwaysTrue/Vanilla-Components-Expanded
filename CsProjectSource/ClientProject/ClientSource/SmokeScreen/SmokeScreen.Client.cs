@@ -135,34 +135,13 @@ public sealed partial class SmokeScreen
         lastRadius = refresh = 0;
     }
 
-    // DrawMap runs after vanilla LOS. A wall can split a single Hull, even
-    // outside the smoke radius, so a matching room alone cannot authorize it.
-    private bool CanDrawSurface(Character viewer)
-    {
-        if (viewer.CurrentHull != item.CurrentHull || viewer.Submarine != item.Submarine) return false;
-        Vector2 eye = viewer.GetSeeingLimb()?.WorldPosition ?? viewer.WorldPosition;
-        Vector2 local = eye - (item.Submarine?.Position ?? Vector2.Zero);
-        if (Vector2.DistanceSquared(local, item.Position) < 0.01f) return true;
-        bool clear = true;
-        GameMain.World.RayCast((fixture, _, _, _) =>
-        {
-            if (!IsBarrier(fixture, item.Submarine)) return -1;
-            clear = false;
-            return 0;
-        }, FarseerPhysics.ConvertUnits.ToSimUnits(local), item.SimPosition);
-        return clear;
-    }
-
     [HarmonyPatch]
     private static class VisualFilters
     {
-        [HarmonyPrefix, HarmonyPatch(typeof(GameScreen), nameof(GameScreen.DrawMap))]
-        private static void PrepareSmoke(GameScreen __instance, SpriteBatch spriteBatch)
-            => ParticleSurface.Prepare(__instance.Cam, spriteBatch);
-
         [HarmonyPostfix, HarmonyPatch(typeof(GameScreen), nameof(GameScreen.DrawMap))]
         private static void DrawSmoke(GameScreen __instance, SpriteBatch spriteBatch)
-            => ParticleSurface.Composite(__instance.Cam, spriteBatch);
+            => ParticleSurface.Draw(__instance.Cam, spriteBatch);
+
         [HarmonyPrefix, HarmonyPatch(typeof(ConvexHull), nameof(ConvexHull.GetVisibleSegments))]
         private static bool Light(ConvexHull __instance) => noLight.Count == 0 || !noLight.Contains(__instance);
 

@@ -1,84 +1,149 @@
+using Barotrauma.Lights;
 using Barotrauma.Particles;
-using Microsoft.Xna.Framework.Graphics;
+using System.Runtime.CompilerServices;
+using System.Xml.Linq;
 
 namespace VCE_Smoke;
 
 public sealed partial class SmokeScreen
 {
-    private readonly List<SmokeParticle> layers = [];
+    private readonly List<ParticleEmitter> emitters = [];
+    private readonly List<LinkedListNode<Particle>> particles = [];
     private readonly List<Face> particleFaces = [];
     private float VisualScale => float.IsFinite(ParticleScale) ? Math.Clamp(ParticleScale, 0, 8) : 1;
-    // A feather outside the light silhouette is cosmetic only. Query walls
-    // through the entire feather without enlarging the light, LOS or AI disk.
-    private float SurfaceRadius => CurrentRadius * (1 + Math.Clamp((VisualScale - 1) * 0.25f, 0, 0.3f));
+    private float particleReach;
+    private Vector2 particleMin, particleMax;
 
     partial void LoadParticles(ContentXElement element)
     {
         foreach (var child in element.Elements())
         {
-            if (child.NameAsIdentifier() != "smokeparticle") continue;
-            layers.Add(new SmokeParticle(child));
-            if (layers.Count == 8) break;
+            if (child.NameAsIdentifier() != "particleemitter") continue;
+            var emitter = new ParticleEmitter(child);
+            emitters.Add(emitter);
+            TryAddParticleEmitterByID(emitter);
         }
-        if (layers.Count == 0) layers.Add(new SmokeParticle(null));
+
+        // Keep an unconfigured SmokeScreen visible using a vanilla emitter too.
+        if (emitters.Count == 0)
+        {
+            emitters.Add(new ParticleEmitter(new ContentXElement(element.ContentPackage,
+                XElement.Parse("""<ParticleEmitter particle="smoke" particlespersecond="12" scalemin="4" scalemax="6" />"""))));
+        }
+        source = new WeakReference<SmokeScreen>(this);
+        foreach (var emitter in emitters) sources.Add(emitter, source);
     }
 
-    private sealed class SmokeParticle
+    partial void EmitParticles(float deltaTime)
     {
-        private readonly Identifier identifier;
-        private readonly Color tint;
-        private readonly int count;
-        private readonly float animation, rotation, distribution, start, end, rise, alpha, scale;
+        if (GameMain.ParticleManager == null || VisualScale <= 0 || CurrentRadius < 6) return;
+        foreach (var emitter in emitters)
+            emitter.Emit(deltaTime, item.WorldPosition, item.CurrentHull, sizeMultiplier: VisualScale);
+    }
 
-        internal SmokeParticle(ContentXElement? element)
+    // Native particles may have their own sub-emitters. Associate those with
+    // the same wall clip without keeping their pooled particles or cloud alive.
+    private static readonly ConditionalWeakTable<ParticleEmitter, WeakReference<SmokeScreen>> sources = new();
+    private WeakReference<SmokeScreen>? source;
+
+    [HarmonyPatch(typeof(ParticleEmitter), nameof(ParticleEmitter.Emit),
+        [typeof(float), typeof(Vector2), typeof(Hull), typeof(float), typeof(float), typeof(float),
+         typeof(float), typeof(float), typeof(Color?), typeof(ParticlePrefab), typeof(bool),
+         typeof(Tuple<Vector2, Vector2>), typeof(Vector2)])]
+    private static class EmissionScope
+    {
+        private static void Prefix(ParticleEmitter __instance, out SmokeScreen? __state)
         {
-            float Read(string name, float fallback, float min, float max)
-            {
-                float value = element?.GetAttributeFloat(name, fallback) ?? fallback;
-                return float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
-            }
-            identifier = element?.GetAttributeIdentifier("identifier", "smoke") ?? "smoke".ToIdentifier();
-            Color color = element?.GetAttributeColor("color", new Color(122, 136, 144)) ?? new Color(122, 136, 144);
-            tint = new Color(color.R, color.G, color.B);
-            count = Math.Clamp(element?.GetAttributeInt("count", 40) ?? 40, 0, 256);
-            animation = Read("animationspeed", 0.42f, 0, 20);
-            rotation = Read("rotationspeed", 0.06f, -20, 20);
-            distribution = Read("distributionradius", 0.74f, 0, 2);
-            start = Read("startscale", 1.1f, 0, 8);
-            end = Read("endscale", 1.5f, 0, 8);
-            rise = Read("risespeed", 0.2f, -4, 4);
-            alpha = Read("alpha", 1, 0, 1) * (color.A / 255f);
-            scale = Read("scale", 1, 0, 8);
+            __state = emitting;
+            emitting = sources.TryGetValue(__instance, out var reference) && reference.TryGetTarget(out var cloud)
+                && cloud.registered ? cloud : null;
         }
 
-        internal int Draw(SpriteBatch batch, Vector2 center, float radius, float elapsed, float multiplier, int layer)
+        private static void Finalizer(SmokeScreen? __state) => emitting = __state;
+    }
+
+    // The engine pools particles. Forget a recycled instance before assigning it
+    // to a new emitter, including when the new owner is an unrelated game effect.
+    [ThreadStatic] private static SmokeScreen? emitting;
+    private static readonly Dictionary<Particle, LinkedListNode<Particle>> owned = [];
+
+    [HarmonyPatch]
+    private static class ParticleHooks
+    {
+        [HarmonyPostfix, HarmonyPatch(typeof(ParticleManager), nameof(ParticleManager.CreateParticle),
+            [typeof(ParticlePrefab), typeof(Vector2), typeof(Vector2), typeof(float), typeof(Hull),
+             typeof(ParticleDrawOrder), typeof(float), typeof(float), typeof(Tuple<Vector2, Vector2>)])]
+        private static void Created(ParticleManager __instance, Particle? __result)
         {
-            if (count == 0 || alpha <= 0 || scale <= 0) return 0;
-            var sprite = ParticleManager.FindPrefab(identifier)?.Sprites.FirstOrDefault()
-                ?? ParticleManager.FindPrefab("smoke")?.Sprites.FirstOrDefault();
-            if (sprite == null) return 0;
-            var sheet = sprite as SpriteSheet;
-            int width = sheet?.FrameSize.X ?? sprite.SourceRect.Width;
-            if (width <= 0) return 0;
-            int drawn = 0;
-            for (int i = 0; i < count; i++)
-            {
-                float phase = (elapsed * animation + (i + 0.5f) * 0.618034f + layer * 0.37f) % 1;
-                float angle = i * 2.4f + elapsed * rotation + layer * 1.7f;
-                float distance = MathF.Sqrt((i + 0.5f) / count) * distribution;
-                Vector2 offset = new(MathF.Cos(angle) * distance, MathF.Sin(angle) * distance + (0.5f - phase) * rise);
-                float size = MathHelper.Lerp(start, end, phase) * scale * multiplier * radius / width;
-                if (size <= 0) continue;
-                var pos = center + offset * radius;
-                var color = tint;
-                color.A = (byte)(255 * MathF.Sin(phase * MathHelper.Pi) * alpha);
-                if (sheet != null)
-                    sheet.Draw(batch, (int)(phase * sheet.FrameCount), pos, color, sprite.Origin, angle, new Vector2(size));
-                else
-                    sprite.Draw(batch, pos, color, sprite.Origin, angle, new Vector2(size));
-                drawn++;
-            }
-            return drawn;
+            if (__result == null) return;
+            owned.Remove(__result);
+            if (emitting == null) return;
+            var list = __instance.particlesInCreationOrder;
+            var node = list.First?.Value == __result ? list.First : list.Last;
+            if (node?.Value != __result) return;
+            owned.Add(__result, node);
+            emitting.particles.Add(node);
+            foreach (var child in __result.subEmitters)
+                sources.AddOrUpdate(child, emitting.source!);
         }
+
+        // The normal map pass is before LOS and would hide smoke behind its
+        // own shadow. Only defer particles emitted by this component.
+        [HarmonyPrefix, HarmonyPatch(typeof(Particle), nameof(Particle.Draw))]
+        private static bool Draw(Particle __instance) =>
+            ParticleSurface.Drawing || owned.Count == 0 || !owned.ContainsKey(__instance);
+    }
+
+    partial void StopParticles()
+    {
+        foreach (var node in particles)
+        {
+            if (owned.GetValueOrDefault(node.Value) != node) continue;
+            owned.Remove(node.Value);
+            if (node.List != null) GameMain.ParticleManager?.RemoveParticle(node.Value);
+        }
+        particles.Clear();
+    }
+
+    private void UpdateParticleBounds()
+    {
+        particleFaces.Clear();
+        particleReach = 0;
+        for (int i = particles.Count - 1; i >= 0; i--)
+        {
+            var node = particles[i];
+            var particle = node.Value;
+            if (node.List == null || owned.GetValueOrDefault(particle) != node)
+            {
+                if (owned.GetValueOrDefault(particle) == node) owned.Remove(particle);
+                particles.RemoveAt(i);
+                continue;
+            }
+            if (particle.CurrentHull?.Submarine != item.Submarine || VisualScale <= 0) continue;
+            var sprite = particle.Prefab.Sprites[particle.spriteIndex];
+            Vector2 frame = (sprite as SpriteSheet)?.FrameSize.ToVector2() ?? sprite.SourceRect.Size.ToVector2();
+            Vector2 far = Vector2.Max(sprite.Origin, frame - sprite.Origin) * particle.Size;
+            float distance = Math.Max(Vector2.Distance(particle.position, item.Position),
+                Vector2.Distance(particle.prevPosition, item.Position));
+            particleReach = Math.Max(particleReach, distance + far.Length() + sprite.offset.Length());
+        }
+
+        particleMin = new Vector2(-particleReach);
+        particleMax = new Vector2(particleReach);
+        if (particleReach <= 0 || item.CurrentHull is not { } hull) return;
+
+        // Keep oversized sprites out of unrelated decks. Across an opening,
+        // include the space between both rooms and let solid faces cut it down.
+        var room = hull.Rect;
+        var other = LightManager.ViewTarget is Character { CurrentHull: { } target } &&
+            target.Submarine == item.Submarine ? target.Rect : room;
+        Vector2 lower = new(Math.Min(room.Left, other.Left), Math.Min(room.Y - room.Height, other.Y - other.Height));
+        Vector2 upper = new(Math.Max(room.Right, other.Right), Math.Max(room.Y, other.Y));
+        particleMin = Vector2.Max(particleMin, lower - item.Position);
+        particleMax = Vector2.Min(particleMax, upper - item.Position);
+        if (particleMin.X > 0 || particleMin.Y > 0 || particleMax.X < 0 || particleMax.Y < 0)
+            particleReach = 0;
+        else
+            particleReach = Math.Min(particleReach, Vector2.Max(-particleMin, particleMax).Length());
     }
 }

@@ -75,12 +75,14 @@ public sealed partial class SmokeScreen : ItemComponent
         float max = Math.Min(Radius, 5000);
         float initial = float.IsFinite(InitialRadius) ? Math.Clamp(InitialRadius, 0, max) : 0;
         CurrentRadius = Math.Min(MathHelper.Lerp(initial, max, Math.Min(1, grow)), max * fade);
+        EmitParticles(deltaTime);
         bool barriersChanged = UpdateBarriers();
         UpdateVisuals(deltaTime, barriersChanged);
     }
 
     partial void LoadParticles(ContentXElement element);
-    static partial void ReleaseParticles();
+    partial void EmitParticles(float deltaTime);
+    partial void StopParticles();
     partial void UpdateVisuals(float dt, bool barriersChanged);
     partial void RemoveVisuals();
 
@@ -89,6 +91,7 @@ public sealed partial class SmokeScreen : ItemComponent
         clouds.Remove(this);
         registered = false;
         CurrentRadius = elapsed = 0;
+        StopParticles();
         RemoveVisuals();
     }
 
@@ -102,7 +105,6 @@ public sealed partial class SmokeScreen : ItemComponent
     internal static void Clear()
     {
         while (clouds.Count > 0) clouds[^1].Stop();
-        ReleaseParticles();
     }
 
     internal enum Sense { Sight, Turret, ItemSearch }

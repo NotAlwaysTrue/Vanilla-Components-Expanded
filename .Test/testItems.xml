@@ -150,23 +150,23 @@
   </Item>
   <Item name="VCE Test Smoke Cloud" identifier="vce_test_smokecloud" category="Misc" hideinmenus="true" noninteractable="true" indestructible="true" tags="vce_smokecloud">
     <Sprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="217,305,1,1" color="0,0,0,0" depth="0.55" />
-    <SmokeScreen Radius="190" ParticleScale="3.6" Duration="12" ExpansionTime="1" DissipationTime="2" SegmentCount="12"
-                 BlockVision="true" BlockLight="true" BlockAIVisibility="true" BlockAITurretVisibility="true"
+    <SmokeScreen Radius="190" ParticleScale="2.0" Duration="12" ExpansionTime="1" DissipationTime="2" SegmentCount="12"
+                 BlockVision="true" BlockLight="false" BlockAIVisibility="true" BlockAITurretVisibility="true"
                  BlockAIItemDetection="true" InternalVisibilityRange="0" PreserveLastKnownPosition="true" RemoveOnEnd="true">
-      <SmokeParticle Identifier="smoke" Color="126,139,148,255" Count="32" AnimationSpeed="0.42"
-                     RotationSpeed="0.06" DistributionRadius="0.76" StartScale="1.25" EndScale="1.65"
-                     RiseSpeed="0.2" Alpha="0.90" />
-      <SmokeParticle Identifier="smoke" Color="175,185,189,255" Count="12" AnimationSpeed="0.32"
-                     RotationSpeed="-0.08" DistributionRadius="0.94" StartScale="0.85" EndScale="1.2"
-                     RiseSpeed="0.35" Alpha="0.52" />
+      <ParticleEmitter particle="mist" particlespersecond="10" particleamount="10" emitinterval="3"
+                       anglemin="0" anglemax="360" distancemax="55" velocitymin="5" velocitymax="24"
+                       scalemin="5.2" scalemax="6.1" colormultiplier="0.47,0.52,0.56,1" />
+      <ParticleEmitter particle="smoke" particlespersecond="6" anglemin="0" anglemax="360"
+                       distancemin="30" distancemax="100" velocitymin="5" velocitymax="28"
+                       scalemin="2.8" scalemax="3.9" colormultiplier="0.8,0.87,0.93,0.9" />
     </SmokeScreen>
   </Item>
   <Item name="VCE Test Smoke Trail" identifier="vce_test_smoketrail" category="Misc" hideinmenus="true" noninteractable="true" indestructible="true" tags="vce_smokecloud">
     <Sprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="217,305,1,1" color="0,0,0,0" depth="0.55" />
-    <SmokeScreen InitialRadius="38" Radius="68" Duration="4.5" ExpansionTime="0.25" DissipationTime="0.65" SegmentCount="8" ParticleScale="3.6">
-      <SmokeParticle Identifier="smoke" Color="136,149,157,255" Count="28" AnimationSpeed="0.5"
-                     RotationSpeed="0.08" DistributionRadius="0.75" StartScale="1.3" EndScale="1.8"
-                     RiseSpeed="0.25" Alpha="0.92" />
+    <SmokeScreen InitialRadius="38" Radius="68" Duration="4.5" ExpansionTime="0.25" DissipationTime="0.65" BlockLight="false" ParticleScale="2.0">
+      <ParticleEmitter particle="mist" particlespersecond="5" particleamount="8" emitinterval="3"
+                       anglemin="0" anglemax="360" distancemax="20" velocitymin="2" velocitymax="10"
+                       scalemin="1.85" scalemax="2.2" colormultiplier="0.49,0.54,0.58,1" />
     </SmokeScreen>
   </Item>
   <Item name="VCE Test Smoke Grenade" identifier="vce_test_smokegrenade" category="Weapon" tags="smallitem,handgrenade" scale="0.5" impactsoundtag="impact_metal_heavy">

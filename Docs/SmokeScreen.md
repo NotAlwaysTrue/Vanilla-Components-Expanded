@@ -7,38 +7,42 @@ Attach this component to a dedicated, bodyless item. Spawn that item at the poin
 The test package contains the full [grenade and cloud definitions](../.Test/testItems.xml). Enable `VCETESTPACK` above `Vanilla_Components_Expanded`, then spawn `vce_test_smokegrenade`. Throw it using the normal grenade controls. The released grenade leaves temporary `vce_test_smoketrail` items along its path. After about two seconds it breaks, spawns `vce_test_smokecloud` and disappears. It has no explosive damage effect.
 
 ```xml
-<SmokeScreen Radius="190" ParticleScale="3.6" Duration="12" ExpansionTime="1" DissipationTime="2"
-             SegmentCount="12" BlockVision="true" BlockLight="true"
+<SmokeScreen Radius="190" ParticleScale="2.0" Duration="12" ExpansionTime="1" DissipationTime="2"
+             SegmentCount="12" BlockVision="true" BlockLight="false"
              BlockAIVisibility="true" BlockAITurretVisibility="true"
              BlockAIItemDetection="true" InternalVisibilityRange="0"
              PreserveLastKnownPosition="true" RemoveOnEnd="true">
-  <SmokeParticle Identifier="smoke" Color="126,139,148,255" Count="32" AnimationSpeed="0.42"
-                 RotationSpeed="0.06" DistributionRadius="0.76" StartScale="1.25" EndScale="1.65"
-                 RiseSpeed="0.2" Alpha="0.90" />
-  <SmokeParticle Identifier="smoke" Color="175,185,189,255" Count="12" AnimationSpeed="0.32"
-                 RotationSpeed="-0.08" DistributionRadius="0.94" StartScale="0.85" EndScale="1.2"
-                 RiseSpeed="0.35" Alpha="0.52" />
+  <ParticleEmitter particle="mist" particlespersecond="10" particleamount="10" emitinterval="3"
+                   anglemin="0" anglemax="360" distancemax="55" velocitymin="5" velocitymax="24"
+                   scalemin="5.2" scalemax="6.1" colormultiplier="0.47,0.52,0.56,1" />
+  <ParticleEmitter particle="smoke" particlespersecond="6" anglemin="0" anglemax="360"
+                   distancemin="30" distancemax="100" velocitymin="5" velocitymax="28"
+                   scalemin="2.8" scalemax="3.9" colormultiplier="0.8,0.87,0.93,0.9" />
 </SmokeScreen>
 ```
 
-## SmokeParticle
+## ParticleEmitter
 
-Place up to eight layers inside each cloud's `SmokeScreen`. The client draws the first eight in XML order. Omitting all layers selects one layer with the defaults below. Set `ParticleScale="0"` to hide the entire surface or `Count="0"` to hide one layer. The cloud still blocks sight and light according to its own settings.
+Place ordinary Barotrauma `ParticleEmitter` elements directly inside `SmokeScreen`. Each cloud owns independent vanilla emitters. The game manages emission timing, the particle pool, prefab animation, motion, collision and lifetime. Emitters with an `id` are registered on the component. Without an emitter the component supplies a vanilla `smoke` emitter at 12 particles per second with scale 4–6. Use `ParticleScale="0"` for an invisible screen.
 
-| Attribute | Default | Range and meaning |
-| --- | --- | --- |
-| Identifier | smoke | Particle prefab. Uses its first sprite or sprite sheet, with a fallback to `smoke` |
-| Color | 122,136,144,255 | RGBA tint. The fourth channel multiplies Alpha |
-| Count | 40 | 0–256 sprites per layer |
-| Scale | 1 | 0–8 multiplier for this layer |
-| StartScale / EndScale | 1.1 / 1.5 | 0–8. Sprite width in cloud radii at the start and end of each cycle, before multipliers |
-| DistributionRadius | 0.74 | 0–2. Radius of the sprite center distribution in cloud radii |
-| AnimationSpeed | 0.42 | 0–20 cycles per second. Zero freezes the cycle at each sprite's initial phase |
-| RotationSpeed | 0.06 | −20 to 20 radians per second. Negative reverses rotation |
-| RiseSpeed | 0.2 | −4 to 4 cloud radii of vertical travel per cycle. Negative moves downward |
-| Alpha | 1 | 0–1 peak opacity. Each sprite fades in and out over its cycle |
+| Native attribute | Usage |
+| --- | --- |
+| `particle` | Particle prefab identifier, e.g. `mist` or `smoke` |
+| `particlespersecond` | Continuous emission rate |
+| `particleamount`, `emitinterval` | Burst size and seconds between bursts. Without a positive interval, the burst repeats on every update |
+| `initialdelay` | Delay in seconds before emission |
+| `anglemin`, `anglemax` | Direction range in degrees |
+| `distancemin`, `distancemax` | Initial distance from the cloud center in display units |
+| `velocitymin`, `velocitymax` | Initial speed range |
+| `scalemin`, `scalemax`, `scalemultiplier` | Random scale range and per-axis scaling |
+| `colormultiplier` | RGBA multiplier with components from 0 to 1 |
+| `lifetimemultiplier` | Multiplier applied to the prefab lifetime |
 
-Sprite width follows the current cloud radius multiplied by the interpolated size, layer `Scale` and global `ParticleScale`. Values above 1 for the global scale also extend the soft outer fade by 25% per extra unit, capped at 30% of the current radius. This lets the dense part cover the light edges. The gameplay radius stays fixed. The client clips the complete animated surface, including the fade, at walls and room boundaries. The prefab supplies artwork only. Its physics, emitters and lifetime do not run.
+The former `SmokeParticle` schema has been retired. Migrate each layer to a `ParticleEmitter`. Replace `Identifier` with `particle` and specify a rate or burst. The live count depends on the rate, lifetime and game particle limit. Define the animation and size curve in the particle prefab. The cloud's `ParticleScale` multiplies the initial size of newly emitted particles.
+
+Smoke particles use the game's `Particle.Draw` after the LOS pass so the smoke stays visible in front of its own shadow. A sprite can extend past the gameplay radius and across Hull boundaries on the same submarine. Removing the cloud also removes its remaining particles. Particle limits and visibility have no effect on AI or LOS checks.
+
+The test grenade's main cloud and trail both set `BlockLight="false"`. They obscure player and AI sight without casting a shadow on the light map. Other clouds can opt into light blocking with `BlockLight="true"`.
 
 ### Diagnostics
 
@@ -55,7 +59,11 @@ Attach the emitter to the moving item. Give each deposited cloud its own bodyles
 
 <!-- On the independent trail prefab -->
 <SmokeScreen InitialRadius="38" Radius="68" Duration="4.5" ExpansionTime="0.25"
-             DissipationTime="0.65" SegmentCount="8" />
+             DissipationTime="0.65" BlockLight="false" ParticleScale="2.0">
+  <ParticleEmitter particle="mist" particlespersecond="5" particleamount="8" emitinterval="3"
+                   anglemin="0" anglemax="360" distancemax="20" velocitymin="2" velocitymax="10"
+                   scalemin="1.85" scalemax="2.2" colormultiplier="0.49,0.54,0.58,1" />
+</SmokeScreen>
 ```
 
 | Property | Default | Behavior |
@@ -79,7 +87,7 @@ For continuous fresh smoke, choose an initial diameter slightly greater than the
 | Timing | ExpansionTime | float | Grow from InitialRadius | Seconds | 1 | Zero starts at full radius |
 | Timing | DissipationTime | float | Shrink to zero | Seconds | 2 | Zero ends abruptly |
 | Rendering | SegmentCount | int | Base number of light shadow edges | 4–24 | 12 | Wall clipping can add edges. Player LOS and AI use the clipped disk |
-| Rendering | ParticleScale | float | Scale all particle layers | 0–8 | 1 | Affects sprite size and the soft rim only |
+| Rendering | ParticleScale | float | Scale emitted particles | 0–8 | 1 | Multiplies the initial size at emission |
 | Rendering | BlockVision | bool | Cast player LOS shadows | true / false | true | Follows the player's LOS mode |
 | Rendering | BlockLight | bool | Cast light shadows | true / false | true | Ambient light and lights with shadows disabled can remain visible |
 | AI | BlockAIVisibility | bool | Filter character vision and creature acquisition | true / false | true | Stops live combat tracking while hidden |
@@ -103,4 +111,4 @@ The smoke radius is a maximum reach. An intact solid wall or closed door cuts of
 
 Place the emitter at the actual release point. An XML spawn offset can put the source on the wrong side of a thin wall. A source embedded in solid geometry is suppressed. The example grenade uses no positional offset.
 
-Platforms, stairs, repair sensors and purely decorative sprites do not seal the cloud. This component does not model gas flow. The animated surface is drawn in the viewer's room only when an unobstructed line to the source exists. Through an open doorway the adjacent room can still receive LOS and light shadows.
+Platforms, stairs, repair sensors and purely decorative sprites do not seal the cloud. This component does not model gas flow. A smoke pixel is visible only if both the smoke source and the viewer's eye have a clear path to it. An open doorway can reveal part of the smoke even when the door frame hides the source. Closing the door hides the smoke on the other side.

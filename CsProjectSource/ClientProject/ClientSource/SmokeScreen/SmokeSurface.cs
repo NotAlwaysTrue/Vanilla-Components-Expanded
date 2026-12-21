@@ -1,193 +1,181 @@
 using Barotrauma.Lights;
+using Barotrauma.Particles;
+using FarseerPhysics;
+using FarseerPhysics.Collision;
+using FarseerPhysics.Dynamics;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace VCE_Smoke;
 
 public sealed partial class SmokeScreen
 {
-    static partial void ReleaseParticles() => ParticleSurface.Release();
-
-    // Compose the animated layers once per cloud, then project each tile
-    // through its wall-clipped footprint. Enlarged puffs cannot grow past a wall.
+    // Particle.Draw owns the sprite, animation, size, rotation and color. Only
+    // the timing of this pass and the wall scissor are specific to SmokeScreen.
     private static class ParticleSurface
     {
-        private const int AtlasSize = 1024;
-        private static readonly List<SmokeScreen> visible = [];
-        private static readonly List<float> bearings = [];
-        private static RenderTarget2D? atlas;
-        private static BasicEffect? effect;
-        private static BlendState? compositeBlend;
-        private static VertexPositionColorTexture[] vertices = new VertexPositionColorTexture[2048];
-        private static int used;
-        private static int particleCount;
+        internal static bool Drawing { get; private set; }
+        private static readonly List<Particle> drawable = [];
+        private static readonly List<Rectangle> clips = [];
+        private static readonly List<(int Left, int Right)> spans = [];
 
-        internal static void Release()
+        internal static void Draw(Camera cam, SpriteBatch batch)
         {
-            effect?.Dispose();
-            effect = null;
-            compositeBlend?.Dispose();
-            compositeBlend = null;
-            atlas?.Dispose();
-            atlas = null;
-            visible.Clear();
-            used = 0;
-        }
-
-        internal static void Prepare(Camera cam, SpriteBatch batch)
-        {
-            visible.Clear();
-            used = particleCount = 0;
-            if (!Any || LightManager.ViewTarget is not Character viewer) return;
+            if (!Any) return;
+            int visible = 0, drawn = 0;
             var gd = batch.GraphicsDevice;
-            foreach (var cloud in clouds)
-            {
-                if (cloud.buried || cloud.item.Removed || cloud.CurrentRadius < 6 || cloud.VisualScale <= 0) continue;
-                Vector2 pos = cam.WorldToScreen(cloud.item.DrawPosition);
-                float size = cloud.SurfaceRadius * cam.Zoom;
-                if (pos.X < -size || pos.Y < -size || pos.X > gd.Viewport.Width + size ||
-                    pos.Y > gd.Viewport.Height + size || !cloud.CanDrawSurface(viewer)) continue;
-                visible.Add(cloud);
-            }
-            if (visible.Count == 0) return;
-            if (atlas == null || atlas.IsDisposed || atlas.GraphicsDevice != gd)
-            {
-                effect?.Dispose();
-                atlas?.Dispose();
-                compositeBlend?.Dispose();
-                // NonPremultiplied writes premultiplied RGB into a transparent target.
-                compositeBlend = new BlendState { ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.InverseSourceAlpha,
-                    AlphaSourceBlend = Blend.One, AlphaDestinationBlend = Blend.InverseSourceAlpha };
-                atlas = new RenderTarget2D(gd, AtlasSize, AtlasSize);
-                effect = new BasicEffect(gd) { TextureEnabled = true, VertexColorEnabled = true, Texture = atlas };
-            }
-            int columns = Math.Max(3, (int)Math.Ceiling(Math.Sqrt(visible.Count)));
-            int cell = AtlasSize / columns;
-            var targets = gd.GetRenderTargets();
-            var viewport = gd.Viewport;
-            var scissor = gd.ScissorRectangle;
+            var saved = gd.ScissorRectangle;
             try
             {
-                gd.SetRenderTarget(atlas);
-                gd.Clear(Color.Transparent);
-                for (int i = 0; i < visible.Count; i++)
+                Drawing = true;
+                if (LightManager.ViewTarget is Character viewer)
                 {
-                    var cloud = visible[i];
-                    var tile = new Rectangle(i % columns * cell + 1, i / columns * cell + 1, cell - 2, cell - 2);
-                    float radius = tile.Width * 0.5f * cloud.CurrentRadius / cloud.SurfaceRadius;
-                    Vector2 middle = tile.Location.ToVector2() + tile.Size.ToVector2() * 0.5f;
-                    gd.ScissorRectangle = tile;
-                    batch.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.LinearClamp,
-                        DepthStencilState.None, GameMain.ScissorTestEnable);
-                    int drawn = 0;
-                    for (int j = 0; j < cloud.layers.Count; j++)
-                        drawn += cloud.layers[j].Draw(batch, middle, radius, cloud.elapsed, cloud.VisualScale, j);
-                    batch.End();
-                    particleCount += drawn;
-                    if (drawn > 0) BuildMesh(cloud, cam, middle, radius);
+                    Vector2 eye = (viewer.GetSeeingLimb()?.WorldPosition ?? viewer.WorldPosition)
+                        - (viewer.Submarine?.Position ?? Vector2.Zero);
+                    foreach (var cloud in clouds)
+                    {
+                        if (cloud.buried || cloud.item.Removed || cloud.CurrentRadius < 6 ||
+                            cloud.particleReach <= 0 || cloud.item.Submarine != viewer.Submarine) continue;
+                        drawable.Clear();
+                        foreach (var node in cloud.particles)
+                        {
+                            var particle = node.Value;
+                            if (node.List == null || owned.GetValueOrDefault(particle) != node ||
+                                particle.CurrentHull?.Submarine != cloud.item.Submarine || particle.StartDelay > 0) continue;
+                            var target = particle.CurrentHull == null || particle.position.Y < particle.CurrentHull.Surface
+                                ? ParticlePrefab.DrawTargetType.Water : ParticlePrefab.DrawTargetType.Air;
+                            if ((particle.DrawTarget & target) != 0) drawable.Add(particle);
+                        }
+                        if (drawable.Count == 0) continue;
+                        BuildClips(cloud, eye, cam, gd.Viewport);
+                        if (clips.Count == 0) continue;
+                        visible++;
+                        drawn += drawable.Count;
+                        foreach (var rect in clips)
+                        {
+                            gd.ScissorRectangle = rect;
+                            BlendState? blend = null;
+                            foreach (var particle in drawable)
+                            {
+                                var next = particle.BlendState == ParticleBlendState.Additive
+                                    ? BlendState.Additive : BlendState.NonPremultiplied;
+                                if (blend != next)
+                                {
+                                    if (blend != null) batch.End();
+                                    batch.Begin(SpriteSortMode.Deferred, next, SamplerState.LinearClamp,
+                                        DepthStencilState.None, GameMain.ScissorTestEnable, transformMatrix: cam.Transform);
+                                    blend = next;
+                                }
+                                particle.Draw(batch);
+                            }
+                            if (blend != null) batch.End();
+                        }
+                    }
                 }
             }
             finally
             {
-                gd.SetRenderTargets(targets);
-                gd.Viewport = viewport;
-                gd.ScissorRectangle = scissor;
+                Drawing = false;
+                drawable.Clear();
+                gd.ScissorRectangle = saved;
             }
+            if (HumanAIController.DebugAI) DrawDiagnostics(cam, batch, visible, drawn);
         }
 
-        private static void BuildMesh(SmokeScreen cloud, Camera cam, Vector2 middle, float radius)
+        private static readonly List<Face> sightFaces = [];
+        private static Vector2 sightOrigin;
+        private static Submarine? sightSub;
+        private static bool eyeBlocked;
+
+        private static bool CollectSightWall(Fixture fixture)
         {
-            const int segments = 48;
-            bearings.Clear();
-            for (int i = 0; i <= segments; i++) bearings.Add(MathHelper.TwoPi * i / segments);
-            foreach (var face in cloud.particleFaces)
+            eyeBlocked = !CollectFaces(fixture, sightSub, sightOrigin, sightFaces);
+            return !eyeBlocked;
+        }
+
+        // This pass runs after LOS. A pixel must be reachable from both the
+        // source and the eye, including when only part of a doorway is visible.
+        private static void BuildClips(SmokeScreen cloud, Vector2 eye, Camera cam, Viewport viewport)
+        {
+            clips.Clear();
+            Vector2 origin = cam.WorldToScreen(cloud.item.DrawPosition);
+            float reach = cloud.particleReach * cam.Zoom;
+            int x0 = Math.Max(0, (int)MathF.Floor(origin.X - reach));
+            int x1 = Math.Min(viewport.Width, (int)MathF.Ceiling(origin.X + reach));
+            int y0 = Math.Max(0, (int)MathF.Floor(origin.Y - reach));
+            int y1 = Math.Min(viewport.Height, (int)MathF.Ceiling(origin.Y + reach));
+            if (x1 <= x0 || y1 <= y0) return;
+            Matrix inverse = Matrix.Invert(cam.Transform);
+            Vector2 stepX = new(inverse.M11, -inverse.M12);
+            Vector2 stepY = new(inverse.M21, -inverse.M22);
+            Vector2 min = cloud.particleMin, max = cloud.particleMax;
+            Vector2 source = cloud.item.Position;
+            Vector2 offset = source - eye;
+            sightFaces.Clear();
+            sightOrigin = eye;
+            sightSub = cloud.item.Submarine;
+            eyeBlocked = false;
+            Vector2 lower = Vector2.Min(Vector2.Zero, offset + min);
+            Vector2 upper = Vector2.Max(Vector2.Zero, offset + max);
+            var box = new AABB(ConvertUnits.ToSimUnits(eye + lower), ConvertUnits.ToSimUnits(eye + upper));
+            GameMain.World.QueryAABB(CollectSightWall, ref box);
+            sightSub = null;
+            if (eyeBlocked) return;
+            for (int i = sightFaces.Count - 1; i >= 0; i--)
             {
-                AddBearing(face.A);
-                AddBearing(face.B);
+                if (!sightFaces[i].Overlaps(lower, upper)) sightFaces.RemoveAt(i);
             }
-            bearings.Sort();
-            int required = used + bearings.Count * 9;
-            if (vertices.Length < required) Array.Resize(ref vertices, Math.Max(required, vertices.Length * 2));
-            float reach = cloud.SurfaceRadius;
-            float solid = cloud.CurrentRadius * (reach > cloud.CurrentRadius ? 1.02f : 0.80f);
-            solid = Math.Min(solid, reach * 0.98f);
-            float opacity = Math.Min(1, cloud.CurrentRadius * cam.Zoom / 45);
-            Vector2 source = cloud.item.DrawPosition;
-            Vector2 local = cloud.item.Position;
-            Rectangle? room = cloud.item.CurrentHull?.Rect;
-            var centerVertex = Vertex(Vector2.Zero, 0);
-            for (int j = 1; j < bearings.Count; j++)
+
+            int width = x1 - x0;
+            for (int y = y0; y < y1; y++)
             {
-                if (bearings[j] <= bearings[j - 1]) continue;
-                Vector2 a = DirectionAt(bearings[j - 1]), b = DirectionAt(bearings[j]);
-                float ra = RoomLimit(a), rb = RoomLimit(b);
-                foreach (var f in cloud.particleFaces)
+                Vector2 a = stepX * (x0 - origin.X) + stepY * (y + 0.5f - origin.Y);
+                Vector2 b = a + stepX * width;
+                float lo = 0, hi = 1;
+                if (!Clip(a.X - min.X, b.X - min.X, ref lo, ref hi) ||
+                    !Clip(max.X - a.X, max.X - b.X, ref lo, ref hi) ||
+                    !Clip(a.Y - min.Y, b.Y - min.Y, ref lo, ref hi) ||
+                    !Clip(max.Y - a.Y, max.Y - b.Y, ref lo, ref hi)) continue;
+                spans.Clear();
+                spans.Add(((int)MathF.Ceiling(lo * width - 0.5f), (int)MathF.Ceiling(hi * width - 0.5f)));
+                SubtractShadows(cloud.particleFaces, a, b, width);
+                if (spans.Count > 0) SubtractShadows(sightFaces, a + offset, b + offset, width);
+                foreach (var (l, r) in spans)
                 {
-                    if (!f.Covers(a + b)) continue;
-                    float limit = Math.Max(0, f.Distance - 1);
-                    ra = Math.Min(ra, limit / Math.Max(0.000001f, Vector2.Dot(f.Normal, a)));
-                    rb = Math.Min(rb, limit / Math.Max(0.000001f, Vector2.Dot(f.Normal, b)));
+                    if (r <= l) continue;
+                    int i = clips.Count - 1;
+                    for (; i >= 0; i--)
+                    {
+                        var rect = clips[i];
+                        if (rect.Bottom != y || rect.X != x0 + l || rect.Width != r - l) continue;
+                        rect.Height++;
+                        clips[i] = rect;
+                        break;
+                    }
+                    if (i < 0) clips.Add(new Rectangle(x0 + l, y, r - l, 1));
                 }
-                var innerA = Vertex(a, Math.Min(ra, solid));
-                var innerB = Vertex(b, Math.Min(rb, solid));
-                Triangle(centerVertex, innerA, innerB);
-                if (ra > solid || rb > solid)
+            }
+        }
+
+        private static void SubtractShadows(List<Face> faces, Vector2 a, Vector2 b, int width)
+        {
+            foreach (var face in faces)
+            {
+                float left = 0, right = 1;
+                if (!Clip(Cross(face.A, a), Cross(face.A, b), ref left, ref right) ||
+                    !Clip(Cross(a, face.B), Cross(b, face.B), ref left, ref right) ||
+                    !Clip(Vector2.Dot(a, face.Normal) - face.Distance + 1,
+                          Vector2.Dot(b, face.Normal) - face.Distance + 1, ref left, ref right)) continue;
+                int cutLeft = (int)MathF.Floor(left * width), cutRight = (int)MathF.Ceiling(right * width);
+                for (int i = spans.Count - 1; i >= 0; i--)
                 {
-                    var outerA = Vertex(a, ra);
-                    var outerB = Vertex(b, rb);
-                    Triangle(innerA, outerA, outerB);
-                    Triangle(innerA, outerB, innerB);
+                    var (l, r) = spans[i];
+                    if (l >= cutRight || r <= cutLeft) continue;
+                    spans.RemoveAt(i);
+                    if (l < cutLeft) spans.Add((l, cutLeft));
+                    if (r > cutRight) spans.Add((cutRight, r));
                 }
+                if (spans.Count == 0) break;
             }
-
-            float RoomLimit(Vector2 dir)
-            {
-                if (room is not Rectangle r) return reach;
-                float x = dir.X > 0 ? r.Right - local.X : local.X - r.Left;
-                float y = dir.Y > 0 ? r.Y - local.Y : local.Y - (r.Y - r.Height);
-                return Math.Clamp(Math.Min(x / Math.Max(1e-6f, Math.Abs(dir.X)),
-                    y / Math.Max(1e-6f, Math.Abs(dir.Y))), 0, reach);
-            }
-            VertexPositionColorTexture Vertex(Vector2 dir, float distance)
-            {
-                Vector2 delta = dir * distance;
-                Vector2 screen = cam.WorldToScreen(source + delta);
-                Vector2 uv = (middle + new Vector2(delta.X, -delta.Y) * (radius / cloud.CurrentRadius)) / AtlasSize;
-                float fade = Math.Clamp((reach - distance) / Math.Max(0.001f, reach - solid), 0, 1);
-                // Barotrauma Color multiplication changes alpha only. The atlas uses premultiplied color.
-                byte weight = (byte)(255 * opacity * fade);
-                return new VertexPositionColorTexture(new Vector3(screen, 0), new Color(weight, weight, weight, weight), uv);
-            }
-            static void AddBearing(Vector2 d)
-            {
-                float angle = MathF.Atan2(d.Y, d.X);
-                bearings.Add(angle < 0 ? angle + MathHelper.TwoPi : angle);
-            }
-            static Vector2 DirectionAt(float angle) => angle >= MathHelper.TwoPi ? Vector2.UnitX :
-                new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-        }
-
-        private static void Triangle(VertexPositionColorTexture a, VertexPositionColorTexture b, VertexPositionColorTexture c)
-        {
-            vertices[used++] = a;
-            vertices[used++] = b;
-            vertices[used++] = c;
-        }
-
-        internal static void Composite(Camera cam, SpriteBatch batch)
-        {
-            if (!Any) return;
-            if (used > 0 && effect != null)
-            {
-                var gd = batch.GraphicsDevice;
-                gd.BlendState = compositeBlend;
-                gd.DepthStencilState = DepthStencilState.None;
-                gd.RasterizerState = RasterizerState.CullNone;
-                gd.SamplerStates[0] = SamplerState.LinearClamp;
-                effect.Projection = Matrix.CreateOrthographicOffCenter(0, gd.Viewport.Width, gd.Viewport.Height, 0, 0, 1);
-                effect.CurrentTechnique.Passes[0].Apply();
-                gd.DrawUserPrimitives(PrimitiveType.TriangleList, vertices, 0, used / 3);
-            }
-            if (HumanAIController.DebugAI) DrawDiagnostics(cam, batch, visible.Count, particleCount);
         }
     }
 }

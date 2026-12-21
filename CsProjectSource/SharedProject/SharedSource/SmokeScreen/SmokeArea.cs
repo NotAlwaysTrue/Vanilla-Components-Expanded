@@ -8,10 +8,15 @@ namespace VCE_Smoke;
 
 public sealed partial class SmokeScreen
 {
-    // All coordinates below are relative to the smoke source. A solid face hides
+    // Face coordinates are relative to the smoke source or the viewer. A solid face hides
     // the region beyond it, between the two rays through its endpoints.
     private readonly record struct Face(Vector2 A, Vector2 B, Vector2 Normal, float Distance)
     {
+#if CLIENT
+        public bool Overlaps(Vector2 min, Vector2 max) =>
+            Math.Max(A.X, B.X) >= min.X - 1 && Math.Min(A.X, B.X) <= max.X + 1 &&
+            Math.Max(A.Y, B.Y) >= min.Y - 1 && Math.Min(A.Y, B.Y) <= max.Y + 1;
+#endif
         public bool Covers(Vector2 direction) => Cross(A, direction) >= 0 && Cross(direction, B) >= 0;
     }
 
@@ -31,8 +36,8 @@ public sealed partial class SmokeScreen
         pending.Clear();
         queryRadius = CurrentRadius + 2;
 #if CLIENT
-        particleFaces.Clear();
-        queryRadius = Math.Max(queryRadius, SurfaceRadius + 2);
+        UpdateParticleBounds();
+        queryRadius = Math.Max(queryRadius, particleReach + 2);
 #endif
         Query(null);
         foreach (var sub in Submarine.Loaded)
@@ -45,6 +50,21 @@ public sealed partial class SmokeScreen
                  offset.Y < bounds.Y - bounds.Height - queryRadius || offset.Y > bounds.Y + queryRadius)) continue;
             Query(sub);
         }
+        // The visual sprites and the gameplay disk can have different extents.
+        int count = 0;
+        for (int i = 0; i < pending.Count; i++)
+        {
+            var face = pending[i];
+            Vector2 side = face.B - face.A;
+            Vector2 near = face.A + side * Math.Clamp(-Vector2.Dot(face.A, side) / side.LengthSquared(), 0, 1);
+            float distance2 = near.LengthSquared();
+#if CLIENT
+            if (distance2 <= MathUtils.Pow2(particleReach + 1) && face.Overlaps(particleMin, particleMax))
+                particleFaces.Add(face);
+#endif
+            if (distance2 <= MathUtils.Pow2(CurrentRadius + 2)) pending[count++] = face;
+        }
+        pending.RemoveRange(count, pending.Count - count);
         bool changed = wasBuried != buried || !faces.SequenceEqual(pending);
         (faces, pending) = (pending, faces);
         return changed;
@@ -71,16 +91,19 @@ public sealed partial class SmokeScreen
 
     private bool CollectWall(Fixture fixture)
     {
-        if (!IsBarrier(fixture, querySub) || fixture.Shape is not PolygonShape shape) return true;
+        buried |= !CollectFaces(fixture, querySub, queryCenter, pending);
+        return !buried;
+    }
+
+    // Return false if the origin lies inside a barrier.
+    private static bool CollectFaces(Fixture fixture, Submarine? sub, Vector2 origin, List<Face> result)
+    {
+        if (!IsBarrier(fixture, sub) || fixture.Shape is not PolygonShape shape) return true;
         var body = fixture.Body;
-        var point = ConvertUnits.ToSimUnits(queryCenter);
-        if (fixture.TestPoint(ref point))
-        {
-            buried = true;
-            return false;
-        }
+        var point = ConvertUnits.ToSimUnits(origin);
+        if (fixture.TestPoint(ref point)) return false;
         var vertices = shape.Vertices;
-        Vector2 Local(int i) => ConvertUnits.ToDisplayUnits(body.GetWorldPoint(vertices[i])) - queryCenter;
+        Vector2 Local(int i) => ConvertUnits.ToDisplayUnits(body.GetWorldPoint(vertices[i])) - origin;
         Vector2 a = Local(vertices.Count - 1);
         // Farseer polygon vertices are counterclockwise. Only the near faces
         // (clockwise as seen from the source) can stop a radial smoke ray.
@@ -90,16 +113,8 @@ public sealed partial class SmokeScreen
             if (Cross(a, b) < 0)
             {
                 Vector2 side = b - a;
-                Vector2 near = a + side * Math.Clamp(-Vector2.Dot(a, side) / side.LengthSquared(), 0, 1);
-                if (near.LengthSquared() <= queryRadius * queryRadius)
-                {
-                    var normal = Vector2.Normalize(new Vector2(-side.Y, side.X));
-                    var face = new Face(b, a, normal, Vector2.Dot(normal, a));
-#if CLIENT
-                    particleFaces.Add(face);
-#endif
-                    if (near.LengthSquared() <= MathUtils.Pow2(CurrentRadius + 2)) pending.Add(face);
-                }
+                var normal = Vector2.Normalize(new Vector2(-side.Y, side.X));
+                result.Add(new Face(b, a, normal, Vector2.Dot(normal, a)));
             }
             a = b;
         }
