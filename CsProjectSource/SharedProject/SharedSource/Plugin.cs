@@ -4,6 +4,7 @@ global using Microsoft.Xna.Framework;
 using Barotrauma.Plugins;
 using System.Runtime.CompilerServices;
 using VCE_APS;
+using VCE_Smoke;
 using VCE_ArmorSystem;
 using VCE_VoidShield;
 using VCE_SRW;
@@ -41,7 +42,7 @@ public partial class VCEPlugin : IBarotraumaPlugin
     {
         typeof(SwitchableRangedWeapon), typeof(BackpackFedWeapon), typeof(TrajectoryCalculator),
         typeof(VirtualizedMagazine), typeof(VirtualizedMagazineFactory), typeof(VirtualizedMagazineLoader), typeof(VirtualizedProjectile), typeof(VirtualizedAmmoStorage),
-        typeof(AirburstProjectile), typeof(NightVision),
+        typeof(AirburstProjectile), typeof(NightVision), typeof(SmokeScreen), typeof(SmokeEmitter),
         typeof(ActiveProtectionSystem), typeof(AmmoLoader), typeof(VoidShield)
     };
 
@@ -78,6 +79,7 @@ public partial class VCEPlugin : IBarotraumaPlugin
         MagazinePresetLibrary.Dispose();
         ProjectileShootDispatcher.Dispose();
         ActiveProtectionSystem.ClearTrackedFlights();
+        SmokeScreen.Clear();
         ElementHelper.ClearCache();
     }
 
@@ -97,6 +99,7 @@ public partial class VCEPlugin : IBarotraumaPlugin
     {
         harmony.PatchAll();
         HookService.RegisterHook<PluginRoundEndedDelegate>(APSHooks.OnRoundEnded);
+        HookService.RegisterHook<PluginRoundEndedDelegate>(SmokeScreen.EndRound);
 #if CLIENT
         HookService.RegisterHook<PluginRoundEndedDelegate>(OwnerTraceHistory.Clear);
         HookService.RegisterHook<PluginRoundEndedDelegate>(VCE_NightVision.NightVision.EndRound);
@@ -108,6 +111,7 @@ public partial class VCEPlugin : IBarotraumaPlugin
     {
         harmony.UnpatchSelf();
         HookService.DeregisterHook<PluginRoundEndedDelegate>(APSHooks.OnRoundEnded);
+        HookService.DeregisterHook<PluginRoundEndedDelegate>(SmokeScreen.EndRound);
 #if CLIENT
         HookService.DeregisterHook<PluginRoundEndedDelegate>(OwnerTraceHistory.Clear);
         HookService.DeregisterHook<PluginRoundEndedDelegate>(VCE_NightVision.NightVision.EndRound);
