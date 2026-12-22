@@ -8,6 +8,8 @@
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The SDK includes client files automatically, even when the shared component is excluded. -->
+    <Compile Remove="ClientSource\FireControlSystem\**\*.cs" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\Shaders\NightVision.DirectX_11.mgfx" LogicalName="VCE.NightVision.mgfx" Condition="'$(PlatformName)' == 'Windows'" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\Shaders\NightVision.OpenGL.mgfx" LogicalName="VCE.NightVision.mgfx" Condition="'$(PlatformName)' != 'Windows'" />
   </ItemGroup>
