@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <PackageId>VanillaComponentsExpanded.ReferenceAssemblies</PackageId>
-    <PackageVersion>2.1.5</PackageVersion>
+    <PackageVersion>2.1.6</PackageVersion>
     <PackageOutputPath>../bin/Packages</PackageOutputPath>
     <Authors>NotAlwaysTrue</Authors>
     <Description>Barotrauma compile-time references for Vanilla Components Expanded (VCE) on Windows, Linux and macOS. Install the runtime mod separately.</Description>

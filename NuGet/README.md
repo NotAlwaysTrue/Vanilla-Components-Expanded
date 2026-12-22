@@ -1,11 +1,11 @@
 # VanillaComponentsExpanded.ReferenceAssemblies
 
-Compile a .NET 8 Barotrauma plugin against Vanilla Components Expanded (VCE) 2.1.5 for Barotrauma 1.15.40.0.
+Compile a .NET 8 Barotrauma plugin against Vanilla Components Expanded (VCE) 2.1.6 for Barotrauma 1.15.40.0.
 
 Add the following entry to an `ItemGroup` in your plugin's `CsProjectSource/References.props`. Keep the Barotrauma and library references from the plugin template, including `System.Collections.Immutable` 9.0.0 for .NET 8.
 
 ```xml
-<PackageReference Include="VanillaComponentsExpanded.ReferenceAssemblies" Version="[2.1.5]" PrivateAssets="all" />
+<PackageReference Include="VanillaComponentsExpanded.ReferenceAssemblies" Version="[2.1.6]" PrivateAssets="all" />
 ```
 
 The package selects one compiler reference using the project's `PlatformName` (Windows, Linux or Mac) and `BuildTarget` (Client or Server). It leaves the VCE DLL out of your plugin's output.
