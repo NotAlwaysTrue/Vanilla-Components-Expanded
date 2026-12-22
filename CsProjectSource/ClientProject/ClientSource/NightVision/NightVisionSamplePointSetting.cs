@@ -17,6 +17,19 @@ internal sealed class NightVisionSamplePointSetting : StringSetting
 
     internal bool SampleAtCharacter => Normalize(Value) == Character;
 
+    internal void DetachUI()
+    {
+        if (MainUI == null) { return; }
+        if (MainUI.GetAnyChild<GUIDropDown>() is { } dropdown)
+        {
+            if (GUI.KeyboardDispatcher?.Subscriber == dropdown) { GUI.KeyboardDispatcher.Subscriber = null; }
+            dropdown.OnSelected = null;
+            dropdown.OnAddedToGUIUpdateList = null;
+            dropdown.RectTransform.Parent = null;
+        }
+        MainUI.RectTransform.Parent = null;
+    }
+
     public override void Load(XElement element)
     {
         base.Load(element);

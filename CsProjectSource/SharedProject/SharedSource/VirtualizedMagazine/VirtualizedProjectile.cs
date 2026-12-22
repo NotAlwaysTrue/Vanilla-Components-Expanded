@@ -7,6 +7,14 @@ namespace VCE_VirtualizedMagazine
 {
     public partial class VirtualizedProjectile : Projectile
     {
+        // Filters may set ignore to true. AfterCollision balances every attempt, including ignored hits.
+        public delegate void CollisionHandler(VirtualizedProjectile projectile, Fixture target, ref bool ignore);
+        public delegate void CharacterFilter(VirtualizedProjectile projectile, Character character, ref bool ignore);
+        public static event Action<VirtualizedProjectile, Character>? BeforeShoot;
+        public static event CollisionHandler? BeforeCollision;
+        public static event Action<VirtualizedProjectile>? AfterCollision;
+        public static event CharacterFilter? CheckingCharacterCollision;
+
         private readonly List<StatusEffect>? uncontainedEffects;
 
         public VirtualizedProjectile(Item item, ContentXElement element) : base(item, element)
@@ -98,6 +106,7 @@ namespace VCE_VirtualizedMagazine
         public new void Shoot(Character user, Vector2 weaponPos, Vector2 spawnPos, float rotation, List<Body> ignoredBodies,
             bool createNetworkEvent, float damageMultiplier = 1f, float launchImpulseModifier = 0f)
         {
+            BeforeShoot?.Invoke(this, user);
             if (item.body == null) { return; }
 
             IgnoredBodies = ignoredBodies;
@@ -416,6 +425,17 @@ namespace VCE_VirtualizedMagazine
 
         private bool HandleProjectileCollision(Fixture target, Vector2 worldPosition, FiredRound round)
         {
+            bool ignore = false;
+            try
+            {
+                BeforeCollision?.Invoke(this, target, ref ignore);
+                return !ignore && ApplyCollision(target, worldPosition, round);
+            }
+            finally { AfterCollision?.Invoke(this); }
+        }
+
+        private bool ApplyCollision(Fixture target, Vector2 worldPosition, FiredRound round)
+        {
             if (User != null && User.Removed) { User = null; }
             if (IgnoredBodies != null && IgnoredBodies.Contains(target.Body)) { return false; }
             if (ShouldIgnoreCharacterFixture(target)) { return false; }
@@ -544,6 +564,9 @@ namespace VCE_VirtualizedMagazine
 
         private bool ShouldIgnoreCharacterCollision(Character character)
         {
+            bool ignore = false;
+            CheckingCharacterCollision?.Invoke(this, character, ref ignore);
+            if (ignore) { return true; }
             if (item.GetComponent<Controller>() is { } controller && controller.User == character &&
                 controller.IsAttachedUser(controller.User))
             {

@@ -42,7 +42,8 @@ namespace VCE_VirtualizedMagazine
 
             foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
-                if (assembly.IsDynamic) { continue; }
+                // HarmonyX retains patched originals even after UnpatchSelf. VCE weapons dispatch directly.
+                if (assembly.IsDynamic || assembly == typeof(RangedWeaponPatch).Assembly) { continue; }
 
                 Type[] types;
                 try

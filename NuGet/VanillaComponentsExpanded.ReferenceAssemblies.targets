@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <_VanillaComponentsExpandedReference>$(MSBuildThisFileDirectory)../assemblies/$(PlatformName)/VanillaComponentsExpanded$(BuildTarget).dll</_VanillaComponentsExpandedReference>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="VanillaComponentsExpanded$(BuildTarget)" HintPath="$(_VanillaComponentsExpandedReference)" Private="false" />
+  </ItemGroup>
+  <Target Name="ValidateVanillaComponentsExpandedReference" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(_VanillaComponentsExpandedReference)')"
+           Text="VanillaComponentsExpanded.ReferenceAssemblies: no reference for PlatformName='$(PlatformName)' and BuildTarget='$(BuildTarget)'. Use Windows, Linux or Mac with Client or Server." />
+  </Target>
+</Project>

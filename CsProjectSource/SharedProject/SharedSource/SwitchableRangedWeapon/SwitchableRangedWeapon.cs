@@ -6,6 +6,15 @@ namespace VCE_SRW
 {
     public partial class SwitchableRangedWeapon : RangedWeapon
     {
+        // Subscribers can observe a shot without detouring methods in a collectible assembly.
+        // Only set cancel to true. AfterUse also runs for cancelled and failed attempts.
+        public delegate void UseHandler(SwitchableRangedWeapon weapon, Character? user, ref bool cancel);
+        public delegate void RemovalHandler(Item weapon, Item projectile, ref bool keep);
+        public static event UseHandler? BeforeUse;
+        public static event Action<SwitchableRangedWeapon, float, Character?, bool>? AfterUse;
+        public static event Action<SwitchableRangedWeapon, Projectile>? ProjectileSelected;
+        public static event RemovalHandler? RemovingProjectile;
+
         public float BotReloadTimer { get; protected set; }
 
         private int currentselected = 0;
@@ -164,6 +173,18 @@ namespace VCE_SRW
 
         public override bool Use(float deltaTime, Character? character = null)
         {
+            bool cancel = false, fired = false;
+            try
+            {
+                BeforeUse?.Invoke(this, character, ref cancel);
+                fired = !cancel && TryFire(deltaTime, character);
+                return fired;
+            }
+            finally { AfterUse?.Invoke(this, deltaTime, character, fired); }
+        }
+
+        private bool TryFire(float deltaTime, Character? character)
+        {
             bool shouldbotshoot = ShouldBotShoot(deltaTime, character);
             switch (switchableFiremodes[currentfiremode])
             {
@@ -250,6 +271,7 @@ namespace VCE_SRW
                     break;
                 }
 
+                ProjectileSelected?.Invoke(this, projectile);
                 VirtualizedMagazine? magazine = GetVirtualizedMagazine(projectile);
                 if (magazine != null && projectile is VirtualizedProjectile virtualProjectile)
                 {
@@ -298,7 +320,8 @@ namespace VCE_SRW
                 try
                 {
                     projectile.Spread = originalSpread + ProjectileSpreadModifier;
-                    projectile.Shoot(character, character.AnimController.AimSourceSimPos, barrelPos, rotation + spread, ignoredBodies: ignoredBodies.ToList(), createNetworkEvent: false, damageMultiplier, LaunchImpulse);
+                    ProjectileShootDispatcher.DispatchShoot(projectile, character, character.AnimController.AimSourceSimPos,
+                        barrelPos, rotation + spread, ignoredBodies.ToList(), false, damageMultiplier, LaunchImpulse);
                 }
                 finally
                 {
@@ -317,7 +340,9 @@ namespace VCE_SRW
                         if (i == 0) { ApplyRecoil(projectile.Item.body.Rotation); }
                         projectile.Item.body.ApplyTorque(projectile.Item.body.Mass * degreeOfFailure * 20.0f * projectile.GetSpreadFromPool());
                     }
-                    Item.RemoveContained(projectile.Item);
+                    bool keep = false;
+                    RemovingProjectile?.Invoke(Item, projectile.Item, ref keep);
+                    if (!keep) { Item.RemoveContained(projectile.Item); }
                 }
                 onUseTarget?.ApplyStatusEffects(ActionType.OnUse, 1.0f);
                 LastProjectile = projectile;

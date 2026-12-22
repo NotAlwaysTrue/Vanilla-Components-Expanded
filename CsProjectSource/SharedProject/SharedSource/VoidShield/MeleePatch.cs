@@ -17,6 +17,8 @@ internal static class ShieldMeleePatch
 
     private static readonly ConditionalWeakTable<MeleeWeapon, Swing> Swings = new();
 
+    internal static void ClearSwings() => Swings.Clear();
+
     [HarmonyPrefix, HarmonyPatch(nameof(MeleeWeapon.OnCollision))]
     private static void BeforeContact(MeleeWeapon __instance, out int __state)
         => __state = __instance.impactQueue.Count;

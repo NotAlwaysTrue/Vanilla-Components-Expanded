@@ -1,5 +1,8 @@
 # Vanilla Components Expanded - Subsystem Documentation
 
+For C# plugins, see the [NuGet reference package](../NuGet/README.md) for installation and an example.
+Maintainers can follow the [release instructions](../NuGet/PUBLISH.md).
+
 This directory documents the currently implemented subsystems in the same structure as `English.xlsx` (the legacy
 subsystem workbook): one table per component with the columns
 **Category / Property Name / Property Type / Purpose / Supported Values / Default / Notes**, followed by behavior
@@ -16,8 +19,9 @@ signatures from the old workbook are not carried over.
 | [BackpackFedWeapon.md](BackpackFedWeapon.md) | Backpack-fed weapon | `BackpackFedWeapon` | A `SwitchableRangedWeapon` that draws ammo from its own containers or the worn backpack |
 | [TrajectoryCalculator.md](TrajectoryCalculator.md) | Trajectory calculator | `TrajectoryCalculator` | Client-side predicted trajectory while aiming |
 | [AirburstProjectile.md](AirburstProjectile.md) | Airburst ammunition | `AirburstProjectile` | Programs a physical round's fuse from the cursor distance at launch |
-| [GuidedProjectile.md](GuidedProjectile.md) | Guided ammunition (WIP) | `GuidedProjectile`, `GuidanceDataLink`, `CentralFireControl`, `GuidanceThruster` | Development reference. The subsystem is disabled in 2.1.0 |
+| [GuidedProjectile.md](GuidedProjectile.md) | Guided ammunition and fire control (WIP) | `GuidedProjectile`, `GuidanceDataLink`, `CentralFireControl`, `GuidanceThruster`, `FireControlSystem` | Development sources only. Excluded from runtime and reference assemblies. |
 | [NightVision.md](NightVision.md) | Night vision | `NightVision` | Equipment or afflictions provide a world filter with adjustable ambient light and thermal outlines |
+| [SmokeScreen.md](SmokeScreen.md) | Smoke | `SmokeScreen`, `SmokeEmitter` | Wall-clipped smoke clouds and trails for player sight, shadow-casting lights and AI perception |
 | [VoidShield.md](VoidShield.md) | Void shield | `VoidShield` | Intercepts hitscan rays, physical projectiles, throws, blasts and melee attacks |
 | [ActiveProtectionSystem.md](ActiveProtectionSystem.md) | Active protection system | `ActiveProtectionSystem` | Scans nearby flying objects and intercepts/detonates them with a chance |
 | [ArmorSystem.md](ArmorSystem.md) | Armor system | `ArmorPrefab` / `ArmorPrefabFile` | Data-driven armor damage reduction, ricochet and durability |

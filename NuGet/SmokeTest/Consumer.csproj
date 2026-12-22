@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <MSBuildWarningsAsErrors>$(MSBuildWarningsAsErrors);MSB3277</MSBuildWarningsAsErrors>
+    <DefineConstants>$(DefineConstants);$(BuildTarget)</DefineConstants>
+    <OutputPath>bin/$(PlatformName)$(BuildTarget)/</OutputPath>
+    <IntermediateOutputPath>obj/$(PlatformName)$(BuildTarget)/</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="VanillaComponentsExpanded.ReferenceAssemblies" Version="[$(VceVersion)]" PrivateAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla.Publicized" Version="[1.15.40]" />
+    <PackageReference Include="Barotrauma.ReferenceAssemblies.Libraries" Version="[1.15.40.2]" />
+    <PackageReference Include="System.Collections.Immutable" Version="9.0.0" />
+  </ItemGroup>
+  <Target Name="CheckReference" AfterTargets="Build">
+    <PropertyGroup>
+      <ExpectedPath>$([MSBuild]::NormalizePath('$(PkgVanillaComponentsExpanded_ReferenceAssemblies)', 'assemblies', '$(PlatformName)', 'VanillaComponentsExpanded$(BuildTarget).dll'))</ExpectedPath>
+    </PropertyGroup>
+    <Error Condition="!@(ReferencePath->AnyHaveMetadataValue('FullPath', '$(ExpectedPath)'))" Text="Expected compiler reference $(ExpectedPath)." />
+    <Error Condition="Exists('$(TargetDir)VanillaComponentsExpandedClient.dll') Or Exists('$(TargetDir)VanillaComponentsExpandedServer.dll')" Text="VCE was copied into the consumer output." />
+  </Target>
+</Project>

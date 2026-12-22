@@ -32,6 +32,13 @@ namespace VCE_VirtualizedMagazine
         /// <summary>Prefab used when the ammo has no &lt;Projectile&gt; component (an empty &lt;Attack /&gt;).</summary>
         public static ProjectilePrefab Empty { get; } = new(emptyElement);
 
+        internal static void ClearCache()
+        {
+            Empty.perItem.Clear();
+            foreach (var entry in cache) { entry.Value.perItem.Clear(); }
+            cache.Clear();
+        }
+
         /// <summary>
         /// Returns the prefab of a &lt;Projectile&gt; element. Keyed weakly by the element, so reloaded content
         /// (which builds new elements) never sees stale data.

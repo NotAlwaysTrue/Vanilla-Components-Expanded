@@ -1,8 +1,12 @@
 CsProjectSource/**/bin
+NuGet/**/bin/
 obj
 .vs
 .codegraph
-.github
+.github/*
+!.github/workflows/
+.github/workflows/*
+!.github/workflows/nuget.yml
 
 UserBuildData.props
 launchSettings.json

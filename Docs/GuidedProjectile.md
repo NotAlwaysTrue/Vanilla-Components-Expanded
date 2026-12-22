@@ -1,6 +1,6 @@
 # GuidedProjectile (WIP)
 
-The guided projectile subsystem is a work in progress. Version 2.1.0 leaves its components and multiplayer handler unregistered. The reference below describes the development source.
+The client, server and NuGet reference assemblies exclude `VCE_Guidance` and `VCE_FCS`. The examples below describe development code only. The mod manifest does not load the [fire control terminal and its translations](../CsProjectSource/SharedProject/SharedSource/FireControlSystem/XML/).
 
 - Types: `VCE_Guidance.GuidedProjectile : Projectile`, `GuidanceDataLink : ItemComponent`, `CentralFireControl : Powered`, `GuidanceThruster : ItemComponent`
 - XML elements: `<GuidedProjectile>`, `<GuidanceDataLink>`, `<CentralFireControl>`, `<GuidanceThruster>`
@@ -113,5 +113,3 @@ On compatible physical ammunition, add these sibling components in place of its 
 <GuidanceDataLink role="Receiver" channel="samplelaser" />
 <GuidanceThruster maxthrust="3" fuelconsumption="2" />
 ```
-
-See [the example item definitions](../.Test/testItems.xml) for a round that combines manual guidance, data link, and active sonar.

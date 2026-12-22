@@ -37,6 +37,8 @@ namespace VCE_VirtualizedMagazine
             for (int i = skip; i < shot.Ends.Length; i++) { DrawTrace(emitters, shot.Start, shot.Ends[i]); }
         }
 
+        public static event Action<VirtualizedProjectile, ushort, int>? ImpactApplied;
+
         private FiredRound lastImpactRound;
         private StatusEffect[] impactEffects = [];
 
@@ -64,6 +66,7 @@ namespace VCE_VirtualizedMagazine
             var limb = limbs != null && impact.LimbIndex < limbs.Length ? limbs[impact.LimbIndex] : null;
             Apply(impact.Success ? ActionType.OnSuccess : ActionType.OnFailure);
             Apply(ActionType.OnImpact);
+            ImpactApplied?.Invoke(this, impact.TargetId, impact.LimbIndex);
 
             void Apply(ActionType type)
             {

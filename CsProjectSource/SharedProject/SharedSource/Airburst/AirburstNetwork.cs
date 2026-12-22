@@ -22,6 +22,8 @@ internal static class AirburstNetwork
     // Bind early reports to the ammo instance. Removal/round teardown releases the entry.
     private sealed record Pending(ushort Shooter, float Range, double Until);
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Item, Pending> early = new();
+    internal static void ClearPending() => early.Clear();
+
     private static void Receive(Aim aim, Barotrauma.Networking.Client client)
     {
         if (client.Character is not { } user || user.ID != aim.ShooterId ||

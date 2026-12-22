@@ -148,4 +148,48 @@
       <TickBox text="connection.togglestate" targetitemcomponent="LightComponent" propertyname="IsOn" continuoussignal="false" getvalueinterval="0.5" />
     </CustomInterface>
   </Item>
+  <Item name="VCE Test Smoke Cloud" identifier="vce_test_smokecloud" category="Misc" hideinmenus="true" noninteractable="true" indestructible="true" tags="vce_smokecloud">
+    <Sprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="217,305,1,1" color="0,0,0,0" depth="0.55" />
+    <SmokeScreen Radius="190" ParticleScale="2.0" Duration="12" ExpansionTime="1" DissipationTime="2" SegmentCount="12"
+                 BlockVision="true" BlockLight="false" BlockAIVisibility="true" BlockAITurretVisibility="true"
+                 BlockAIItemDetection="true" InternalVisibilityRange="0" PreserveLastKnownPosition="true" RemoveOnEnd="true">
+      <ParticleEmitter particle="mist" particlespersecond="10" particleamount="10" emitinterval="3"
+                       anglemin="0" anglemax="360" distancemax="55" velocitymin="5" velocitymax="24"
+                       scalemin="5.2" scalemax="6.1" colormultiplier="0.47,0.52,0.56,1" />
+      <ParticleEmitter particle="smoke" particlespersecond="6" anglemin="0" anglemax="360"
+                       distancemin="30" distancemax="100" velocitymin="5" velocitymax="28"
+                       scalemin="2.8" scalemax="3.9" colormultiplier="0.8,0.87,0.93,0.9" />
+    </SmokeScreen>
+  </Item>
+  <Item name="VCE Test Smoke Trail" identifier="vce_test_smoketrail" category="Misc" hideinmenus="true" noninteractable="true" indestructible="true" tags="vce_smokecloud">
+    <Sprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="217,305,1,1" color="0,0,0,0" depth="0.55" />
+    <SmokeScreen InitialRadius="38" Radius="68" Duration="4.5" ExpansionTime="0.25" DissipationTime="0.65" BlockLight="false" ParticleScale="2.0">
+      <ParticleEmitter particle="mist" particlespersecond="5" particleamount="8" emitinterval="3"
+                       anglemin="0" anglemax="360" distancemax="20" velocitymin="2" velocitymax="10"
+                       scalemin="1.85" scalemax="2.2" colormultiplier="0.49,0.54,0.58,1" />
+    </SmokeScreen>
+  </Item>
+  <Item name="VCE Test Smoke Grenade" identifier="vce_test_smokegrenade" category="Weapon" tags="smallitem,handgrenade" scale="0.5" impactsoundtag="impact_metal_heavy">
+    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="68,320,56,64" color="150,230,210,255" origin="0.5,0.5" />
+    <Sprite texture="Content/Items/Weapons/weapons_new.png" sourcerect="188,312,26,54" color="150,230,210,255" depth="0.55" origin="0.5,0.5" />
+    <Body width="24" height="52" density="30" friction="1.0" angulardamping="20.0" />
+    <SmokeEmitter CloudIdentifier="vce_test_smoketrail" EmissionDistance="72" EmissionDuration="3" MaxClouds="24" />
+    <Throwable characterusable="false" slots="Any,RightHand,LeftHand" throwforce="2.4" aimpos="35,-10" msg="ItemMsgPickUpSelect">
+      <StatusEffect type="OnSecondaryUse" target="This" disabledeltatime="true">
+        <Conditional IsActive="false" targetitemcomponent="ItemComponent" />
+        <Use />
+      </StatusEffect>
+      <StatusEffect type="OnBroken" target="This">
+        <SpawnItem identifier="vce_test_smokecloud" />
+        <Remove />
+      </StatusEffect>
+    </Throwable>
+    <ItemComponent IsActive="false" CharacterUsable="true">
+      <StatusEffect type="OnUse" target="This" IsActive="true" DontCleanUp="true" Condition="-1" disabledeltatime="true">
+        <Conditional IsActive="false" targetitemcomponent="ItemComponent" />
+        <Sound file="Content/Items/Weapons/pinpull.ogg" range="720" />
+      </StatusEffect>
+      <StatusEffect type="OnActive" target="This" Condition="-50" />
+    </ItemComponent>
+  </Item>
 </Items>
