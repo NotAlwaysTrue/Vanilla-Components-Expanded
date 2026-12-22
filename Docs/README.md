@@ -1,5 +1,8 @@
 # Vanilla Components Expanded - Subsystem Documentation
 
+For C# plugins, see the [NuGet reference package](../NuGet/README.md) for installation and an example.
+Maintainers can follow the [release instructions](../NuGet/PUBLISH.md).
+
 This directory documents the currently implemented subsystems in the same structure as `English.xlsx` (the legacy
 subsystem workbook): one table per component with the columns
 **Category / Property Name / Property Type / Purpose / Supported Values / Default / Notes**, followed by behavior

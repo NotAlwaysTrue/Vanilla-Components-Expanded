@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <PackageId>VanillaComponentsExpanded.ReferenceAssemblies</PackageId>
+    <PackageVersion>2.1.5</PackageVersion>
+    <PackageOutputPath>../bin/Packages</PackageOutputPath>
+    <Authors>NotAlwaysTrue</Authors>
+    <Description>Barotrauma compile-time references for Vanilla Components Expanded (VCE) on Windows, Linux and macOS. Install the runtime mod separately.</Description>
+    <PackageTags>Barotrauma;modding;VCE;VanillaComponentsExpanded;reference-assemblies</PackageTags>
+    <PackageProjectUrl>https://github.com/NotAlwaysTrue/Vanilla-Components-Expanded</PackageProjectUrl>
+    <RepositoryUrl>$(PackageProjectUrl)</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackModReferences</TargetsForTfmSpecificContentInPackage>
+    <!-- The package targets select one reference from assemblies/ instead of using lib/ DLLs. -->
+    <NoWarn>$(NoWarn);NU5100</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../LICENSE" Pack="true" PackagePath="/" />
+    <ModPlatform Include="Windows;Linux;Mac" />
+    <!-- Redirect the mod projects' deployment and manifest generation away from the installed mod. -->
+    <ProjectReference Include="@(ModPlatform->'../CsProjectSource/ClientProject/%(Identity)Client.csproj');@(ModPlatform->'../CsProjectSource/ServerProject/%(Identity)Server.csproj')"
+                      AdditionalProperties="ModRootDir=$(MSBuildProjectDirectory)/obj/"
+                      ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="$(PackageId).targets" Pack="true" PackagePath="build/" />
+    <None Include="_._" Pack="true" PackagePath="lib/$(TargetFramework)/" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <Target Name="PackModReferences">
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="../CsProjectSource/obj/%(ModPlatform.Identity)Client/%(ModPlatform.Identity)/$(Configuration)/$(TargetFramework)/ref/VanillaComponentsExpandedClient.dll"
+                              PackagePath="assemblies/%(ModPlatform.Identity)/" />
+      <TfmSpecificPackageFile Include="../CsProjectSource/obj/%(ModPlatform.Identity)Server/%(ModPlatform.Identity)/$(Configuration)/$(TargetFramework)/ref/VanillaComponentsExpandedServer.dll"
+                              PackagePath="assemblies/%(ModPlatform.Identity)/" />
+    </ItemGroup>
+  </Target>
+</Project>

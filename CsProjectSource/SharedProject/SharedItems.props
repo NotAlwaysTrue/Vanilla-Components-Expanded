@@ -10,6 +10,11 @@
     <PackageReference Include="HarmonyX" Version="2.16.0" />
   </ItemGroup>
   <Import Project="..\References.props" />
+  <!-- Keep normal mod builds on their existing floating versions. -->
+  <ItemGroup Condition="'$(VcePack)' == 'true'">
+    <PackageReference Update="Barotrauma.ReferenceAssemblies.Vanilla.Publicized" Version="[1.15.40]" />
+    <PackageReference Update="Barotrauma.ReferenceAssemblies.Libraries" Version="[1.15.40.2]" />
+  </ItemGroup>
   <PropertyGroup>
     <BarotraumaPackageAssembly Condition="'$(UsePublicizedAssemblies)' != 'true'">$(PkgBarotrauma_ReferenceAssemblies_Vanilla)</BarotraumaPackageAssembly>
     <BarotraumaPackageAssembly Condition="'$(UsePublicizedAssemblies)' == 'true'">$(PkgBarotrauma_ReferenceAssemblies_Vanilla_Publicized)</BarotraumaPackageAssembly>
